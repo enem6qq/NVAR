@@ -1,5 +1,5 @@
 import "server-only";
-import { db } from "./db";
+import { all, one, run, insert, NOW } from "./db";
 
 export type Customer = { id: number; name: string; phone: string; email: string | null; address: string | null; city: string | null; notes: string | null; created_at: string };
 export type Inquiry = { id: number; customer_id: number | null; name: string; phone: string; email: string | null; address: string | null; category: string | null; message: string | null; preferred_contact: string; source: string; config_json: string | null; locale: string | null; status: string; order_id: number | null; created_at: string };
@@ -14,209 +14,201 @@ export type OrderEvent = { id: number; order_id: number; at: string; text: strin
 
 const ORDER_SELECT = `
   SELECT o.*, c.name AS customer_name, c.phone AS customer_phone,
-    COALESCE((SELECT SUM(qty * unit_price) FROM quote_items q WHERE q.order_id = o.id), 0) - o.discount AS total,
-    COALESCE((SELECT SUM(amount) FROM payments p WHERE p.order_id = o.id), 0) AS paid
+    (COALESCE((SELECT SUM(qty * unit_price) FROM quote_items q WHERE q.order_id = o.id), 0) - o.discount)::float8 AS total,
+    COALESCE((SELECT SUM(amount) FROM payments p WHERE p.order_id = o.id), 0)::float8 AS paid
   FROM orders o JOIN customers c ON c.id = o.customer_id`;
+
+// Nur bekannte Spalten dürfen dynamisch aktualisiert werden
+const ORDER_FIELDS = ["title", "address", "status", "currency", "discount", "due_date", "notes"] as const;
+const APPT_FIELDS = ["status", "assignee", "order_id"] as const;
+
+async function update(table: string, allowed: readonly string[], id: number, f: Record<string, unknown>, touch = false) {
+  const keys = Object.keys(f).filter((k) => allowed.includes(k) && f[k] !== undefined);
+  if (!keys.length) return;
+  const set = keys.map((k) => `${k} = ?`).join(", ") + (touch ? `, updated_at = ${NOW}` : "");
+  await run(`UPDATE ${table} SET ${set} WHERE id = ?`, ...keys.map((k) => f[k]), id);
+}
 
 export const repo = {
   // ---------- Anfragen ----------
   inquiries(status?: string) {
-    return (status
-      ? db().prepare("SELECT * FROM inquiries WHERE status = ? ORDER BY created_at DESC").all(status)
-      : db().prepare("SELECT * FROM inquiries ORDER BY created_at DESC").all()) as Inquiry[];
+    return status
+      ? all<Inquiry>("SELECT * FROM inquiries WHERE status = ? ORDER BY created_at DESC", status)
+      : all<Inquiry>("SELECT * FROM inquiries ORDER BY created_at DESC");
   },
   inquiry(id: number) {
-    return db().prepare("SELECT * FROM inquiries WHERE id = ?").get(id) as Inquiry | undefined;
+    return one<Inquiry>("SELECT * FROM inquiries WHERE id = ?", id);
   },
   createInquiry(i: Omit<Inquiry, "id" | "customer_id" | "status" | "order_id" | "created_at">) {
-    const r = db()
-      .prepare(
-        `INSERT INTO inquiries (name, phone, email, address, category, message, preferred_contact, source, config_json, locale)
-         VALUES (@name, @phone, @email, @address, @category, @message, @preferred_contact, @source, @config_json, @locale)`,
-      )
-      .run(i);
-    return Number(r.lastInsertRowid);
+    return insert(
+      `INSERT INTO inquiries (name, phone, email, address, category, message, preferred_contact, source, config_json, locale)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      i.name, i.phone, i.email, i.address, i.category, i.message, i.preferred_contact, i.source, i.config_json, i.locale,
+    );
   },
   setInquiryStatus(id: number, status: string) {
-    db().prepare("UPDATE inquiries SET status = ? WHERE id = ?").run(status, id);
+    return run("UPDATE inquiries SET status = ? WHERE id = ?", status, id);
+  },
+  linkInquiry(id: number, customerId: number, orderId: number) {
+    return run("UPDATE inquiries SET customer_id = ?, order_id = ? WHERE id = ?", customerId, orderId, id);
   },
 
   // ---------- Kunden ----------
   customers() {
-    return db()
-      .prepare(
-        `SELECT c.*, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS order_count
-         FROM customers c ORDER BY c.name`,
-      )
-      .all() as (Customer & { order_count: number })[];
+    return all<Customer & { order_count: number }>(
+      `SELECT c.*, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id)::int AS order_count
+       FROM customers c ORDER BY c.name`,
+    );
   },
   customer(id: number) {
-    return db().prepare("SELECT * FROM customers WHERE id = ?").get(id) as Customer | undefined;
+    return one<Customer>("SELECT * FROM customers WHERE id = ?", id);
   },
-  findOrCreateCustomer(c: { name: string; phone: string; email?: string | null; address?: string | null }) {
+  async findOrCreateCustomer(c: { name: string; phone: string; email?: string | null; address?: string | null }) {
     const digits = c.phone.replace(/\D/g, "").slice(-10);
-    const existing = db()
-      .prepare("SELECT * FROM customers WHERE replace(replace(replace(phone,' ',''),'+',''),'-','') LIKE ?")
-      .get(`%${digits}`) as Customer | undefined;
-    if (existing) return existing.id;
-    return Number(
-      db()
-        .prepare("INSERT INTO customers (name, phone, email, address) VALUES (?,?,?,?)")
-        .run(c.name, c.phone, c.email ?? null, c.address ?? null).lastInsertRowid,
+    const existing = await one<Customer>(
+      "SELECT * FROM customers WHERE regexp_replace(phone, '[^0-9]', '', 'g') LIKE ?",
+      `%${digits}`,
     );
+    if (existing) return existing.id;
+    return insert("INSERT INTO customers (name, phone, email, address) VALUES (?,?,?,?)", c.name, c.phone, c.email ?? null, c.address ?? null);
   },
 
   // ---------- Aufträge ----------
   orders(status?: string) {
-    return (status
-      ? db().prepare(`${ORDER_SELECT} WHERE o.status = ? ORDER BY o.updated_at DESC`).all(status)
-      : db().prepare(`${ORDER_SELECT} ORDER BY o.updated_at DESC`).all()) as OrderRow[];
+    return status
+      ? all<OrderRow>(`${ORDER_SELECT} WHERE o.status = ? ORDER BY o.updated_at DESC`, status)
+      : all<OrderRow>(`${ORDER_SELECT} ORDER BY o.updated_at DESC`);
   },
   ordersForCustomer(customerId: number) {
-    return db().prepare(`${ORDER_SELECT} WHERE o.customer_id = ? ORDER BY o.created_at DESC`).all(customerId) as OrderRow[];
+    return all<OrderRow>(`${ORDER_SELECT} WHERE o.customer_id = ? ORDER BY o.created_at DESC`, customerId);
   },
   order(id: number) {
-    return db().prepare(`${ORDER_SELECT} WHERE o.id = ?`).get(id) as OrderRow | undefined;
+    return one<OrderRow>(`${ORDER_SELECT} WHERE o.id = ?`, id);
   },
-  nextOrderNumber() {
+  async nextOrderNumber() {
     const year = new Date().getFullYear();
-    const row = db()
-      .prepare("SELECT number FROM orders WHERE number LIKE ? ORDER BY number DESC LIMIT 1")
-      .get(`NV-${year}-%`) as { number: string } | undefined;
+    const row = await one<{ number: string }>("SELECT number FROM orders WHERE number LIKE ? ORDER BY number DESC LIMIT 1", `NV-${year}-%`);
     const n = row ? Number(row.number.split("-")[2]) + 1 : 1;
     return `NV-${year}-${String(n).padStart(3, "0")}`;
   },
-  createOrder(o: { customer_id: number; inquiry_id?: number | null; title: string; address?: string | null; currency?: string; notes?: string | null }) {
-    const id = Number(
-      db()
-        .prepare("INSERT INTO orders (number, customer_id, inquiry_id, title, address, currency, notes) VALUES (?,?,?,?,?,?,?)")
-        .run(this.nextOrderNumber(), o.customer_id, o.inquiry_id ?? null, o.title, o.address ?? null, o.currency ?? "IQD", o.notes ?? null).lastInsertRowid,
+  async createOrder(o: { customer_id: number; inquiry_id?: number | null; title: string; address?: string | null; currency?: string; notes?: string | null }) {
+    const id = await insert(
+      "INSERT INTO orders (number, customer_id, inquiry_id, title, address, currency, notes) VALUES (?,?,?,?,?,?,?)",
+      await this.nextOrderNumber(), o.customer_id, o.inquiry_id ?? null, o.title, o.address ?? null, o.currency ?? "IQD", o.notes ?? null,
     );
-    this.addEvent(id, "Auftrag angelegt");
+    await this.addEvent(id, "Auftrag angelegt");
     return id;
   },
   updateOrder(id: number, f: Partial<Pick<Order, "title" | "address" | "status" | "currency" | "discount" | "due_date" | "notes">>) {
-    const keys = Object.keys(f) as (keyof typeof f)[];
-    if (!keys.length) return;
-    const set = keys.map((k) => `${k} = @${k}`).join(", ");
-    db().prepare(`UPDATE orders SET ${set}, updated_at = datetime('now') WHERE id = @id`).run({ ...f, id });
+    return update("orders", ORDER_FIELDS, id, f, true);
   },
   touchOrder(id: number) {
-    db().prepare("UPDATE orders SET updated_at = datetime('now') WHERE id = ?").run(id);
+    return run(`UPDATE orders SET updated_at = ${NOW} WHERE id = ?`, id);
   },
   events(orderId: number) {
-    return db().prepare("SELECT * FROM order_events WHERE order_id = ? ORDER BY at DESC, id DESC").all(orderId) as OrderEvent[];
+    return all<OrderEvent>("SELECT * FROM order_events WHERE order_id = ? ORDER BY at DESC, id DESC", orderId);
   },
   addEvent(orderId: number, text: string) {
-    db().prepare("INSERT INTO order_events (order_id, text) VALUES (?, ?)").run(orderId, text);
+    return run("INSERT INTO order_events (order_id, text) VALUES (?, ?)", orderId, text);
   },
 
   // ---------- Aufmaß ----------
   measurements(orderId: number) {
-    return db().prepare("SELECT * FROM measurements WHERE order_id = ? ORDER BY room, id").all(orderId) as Measurement[];
+    return all<Measurement>("SELECT * FROM measurements WHERE order_id = ? ORDER BY room, id", orderId);
   },
-  addMeasurement(m: Omit<Measurement, "id" | "created_at">) {
-    const r = db()
-      .prepare(
-        `INSERT INTO measurements (order_id, room, item_type, width_cm, height_cm, depth_cm, quantity, decor, notes, measured_by)
-         VALUES (@order_id, @room, @item_type, @width_cm, @height_cm, @depth_cm, @quantity, @decor, @notes, @measured_by)`,
-      )
-      .run(m);
-    this.touchOrder(m.order_id);
-    return Number(r.lastInsertRowid);
+  async addMeasurement(m: Omit<Measurement, "id" | "created_at">) {
+    const id = await insert(
+      `INSERT INTO measurements (order_id, room, item_type, width_cm, height_cm, depth_cm, quantity, decor, notes, measured_by)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      m.order_id, m.room, m.item_type, m.width_cm, m.height_cm, m.depth_cm, m.quantity, m.decor, m.notes, m.measured_by,
+    );
+    await this.touchOrder(m.order_id);
+    return id;
   },
   deleteMeasurement(id: number) {
-    db().prepare("DELETE FROM measurements WHERE id = ?").run(id);
+    return run("DELETE FROM measurements WHERE id = ?", id);
   },
   photos(orderId: number) {
-    return db().prepare("SELECT * FROM photos WHERE order_id = ? ORDER BY id").all(orderId) as Photo[];
+    return all<Photo>("SELECT * FROM photos WHERE order_id = ? ORDER BY id", orderId);
+  },
+  photoExists(file: string) {
+    return one<{ id: number }>("SELECT id FROM photos WHERE file = ?", file);
   },
   addPhoto(orderId: number, measurementId: number | null, file: string) {
-    db().prepare("INSERT INTO photos (order_id, measurement_id, file) VALUES (?,?,?)").run(orderId, measurementId, file);
+    return run("INSERT INTO photos (order_id, measurement_id, file) VALUES (?,?,?)", orderId, measurementId, file);
   },
 
   // ---------- Angebot ----------
   quoteItems(orderId: number) {
-    return db().prepare("SELECT * FROM quote_items WHERE order_id = ? ORDER BY id").all(orderId) as QuoteItem[];
+    return all<QuoteItem>("SELECT * FROM quote_items WHERE order_id = ? ORDER BY id", orderId);
   },
-  addQuoteItem(q: Omit<QuoteItem, "id">) {
-    db().prepare("INSERT INTO quote_items (order_id, description, qty, unit_price) VALUES (@order_id, @description, @qty, @unit_price)").run(q);
-    this.touchOrder(q.order_id);
+  async addQuoteItem(q: Omit<QuoteItem, "id">) {
+    await run("INSERT INTO quote_items (order_id, description, qty, unit_price) VALUES (?,?,?,?)", q.order_id, q.description, q.qty, q.unit_price);
+    await this.touchOrder(q.order_id);
   },
   deleteQuoteItem(id: number) {
-    db().prepare("DELETE FROM quote_items WHERE id = ?").run(id);
+    return run("DELETE FROM quote_items WHERE id = ?", id);
   },
 
   // ---------- Zahlungen ----------
   payments(orderId?: number) {
-    return (orderId
-      ? db().prepare("SELECT * FROM payments WHERE order_id = ? ORDER BY paid_at DESC").all(orderId)
-      : db()
-          .prepare(
-            `SELECT p.*, o.number AS order_number, o.currency, c.name AS customer_name
-             FROM payments p JOIN orders o ON o.id = p.order_id JOIN customers c ON c.id = o.customer_id
-             ORDER BY p.paid_at DESC, p.id DESC`,
-          )
-          .all()) as (Payment & { order_number?: string; currency?: string; customer_name?: string })[];
+    type P = Payment & { order_number?: string; currency?: string; customer_name?: string };
+    return orderId
+      ? all<P>("SELECT * FROM payments WHERE order_id = ? ORDER BY paid_at DESC", orderId)
+      : all<P>(
+          `SELECT p.*, o.number AS order_number, o.currency, c.name AS customer_name
+           FROM payments p JOIN orders o ON o.id = p.order_id JOIN customers c ON c.id = o.customer_id
+           ORDER BY p.paid_at DESC, p.id DESC`,
+        );
   },
-  addPayment(p: Omit<Payment, "id">) {
-    db().prepare("INSERT INTO payments (order_id, amount, method, paid_at, note) VALUES (@order_id, @amount, @method, @paid_at, @note)").run(p);
-    this.touchOrder(p.order_id);
+  async addPayment(p: Omit<Payment, "id">) {
+    await run("INSERT INTO payments (order_id, amount, method, paid_at, note) VALUES (?,?,?,?,?)", p.order_id, p.amount, p.method, p.paid_at, p.note);
+    await this.touchOrder(p.order_id);
   },
   deletePayment(id: number) {
-    db().prepare("DELETE FROM payments WHERE id = ?").run(id);
+    return run("DELETE FROM payments WHERE id = ?", id);
   },
 
   // ---------- Termine ----------
   appointments(fromIso?: string, toIso?: string) {
-    const base = `SELECT a.*, o.number AS order_number FROM appointments a LEFT JOIN orders o ON o.id = a.order_id`;
-    if (fromIso && toIso)
-      return db().prepare(`${base} WHERE a.starts_at >= ? AND a.starts_at < ? ORDER BY a.starts_at`).all(fromIso, toIso) as Appointment[];
-    return db().prepare(`${base} ORDER BY a.starts_at`).all() as Appointment[];
+    const base = "SELECT a.*, o.number AS order_number FROM appointments a LEFT JOIN orders o ON o.id = a.order_id";
+    return fromIso && toIso
+      ? all<Appointment>(`${base} WHERE a.starts_at >= ? AND a.starts_at < ? ORDER BY a.starts_at`, fromIso, toIso)
+      : all<Appointment>(`${base} ORDER BY a.starts_at`);
   },
   appointmentsForOrder(orderId: number) {
-    return db().prepare("SELECT * FROM appointments WHERE order_id = ? ORDER BY starts_at").all(orderId) as Appointment[];
+    return all<Appointment>("SELECT * FROM appointments WHERE order_id = ? ORDER BY starts_at", orderId);
   },
-  bookedSlots(fromIso: string) {
-    return (
-      db()
-        .prepare("SELECT starts_at FROM appointments WHERE starts_at >= ? AND status IN ('requested','confirmed')")
-        .all(fromIso) as { starts_at: string }[]
-    ).map((r) => r.starts_at);
+  async bookedSlots(fromIso: string) {
+    const rows = await all<{ starts_at: string }>("SELECT starts_at FROM appointments WHERE starts_at >= ? AND status IN ('requested','confirmed')", fromIso);
+    return rows.map((r) => r.starts_at);
   },
   createAppointment(a: Omit<Appointment, "id" | "order_number">) {
-    return Number(
-      db()
-        .prepare(
-          `INSERT INTO appointments (inquiry_id, order_id, name, phone, address, starts_at, duration_min, kind, status, assignee, notes)
-           VALUES (@inquiry_id, @order_id, @name, @phone, @address, @starts_at, @duration_min, @kind, @status, @assignee, @notes)`,
-        )
-        .run(a).lastInsertRowid,
+    return insert(
+      `INSERT INTO appointments (inquiry_id, order_id, name, phone, address, starts_at, duration_min, kind, status, assignee, notes)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      a.inquiry_id, a.order_id, a.name, a.phone, a.address, a.starts_at, a.duration_min, a.kind, a.status, a.assignee, a.notes,
     );
   },
   updateAppointment(id: number, f: Partial<Pick<Appointment, "status" | "assignee" | "order_id">>) {
-    const keys = Object.keys(f);
-    if (!keys.length) return;
-    db().prepare(`UPDATE appointments SET ${keys.map((k) => `${k} = @${k}`).join(", ")} WHERE id = @id`).run({ ...f, id });
+    return update("appointments", APPT_FIELDS, id, f);
   },
 
   // ---------- Kennzahlen ----------
-  stats() {
-    const d = db();
-    const one = <T,>(sql: string, ...p: unknown[]) => d.prepare(sql).get(...p) as T;
+  async stats() {
+    const n = async (sql: string, ...p: unknown[]) => (await one<{ n: number }>(sql, ...p))!.n;
     const now = new Date().toISOString();
     const week = new Date(Date.now() + 7 * 86400000).toISOString();
-    return {
-      newInquiries: one<{ n: number }>("SELECT COUNT(*) n FROM inquiries WHERE status = 'new'").n,
-      activeOrders: one<{ n: number }>("SELECT COUNT(*) n FROM orders WHERE status NOT IN ('done','cancelled')").n,
-      appointmentsWeek: one<{ n: number }>("SELECT COUNT(*) n FROM appointments WHERE starts_at >= ? AND starts_at < ? AND status != 'cancelled'", now.slice(0, 10), week).n,
-      openRequests: one<{ n: number }>("SELECT COUNT(*) n FROM appointments WHERE status = 'requested'").n,
-      outstanding: d
-        .prepare(
-          `SELECT currency, SUM(total - paid) AS open FROM (${ORDER_SELECT} WHERE o.status NOT IN ('cancelled')) GROUP BY currency`,
-        )
-        .all() as { currency: string; open: number }[],
-      byStatus: d.prepare("SELECT status, COUNT(*) n FROM orders GROUP BY status").all() as { status: string; n: number }[],
-    };
+    const [newInquiries, activeOrders, appointmentsWeek, openRequests, outstanding, byStatus] = await Promise.all([
+      n("SELECT COUNT(*)::int n FROM inquiries WHERE status = 'new'"),
+      n("SELECT COUNT(*)::int n FROM orders WHERE status NOT IN ('done','cancelled')"),
+      n("SELECT COUNT(*)::int n FROM appointments WHERE starts_at >= ? AND starts_at < ? AND status != 'cancelled'", now.slice(0, 10), week),
+      n("SELECT COUNT(*)::int n FROM appointments WHERE status = 'requested'"),
+      all<{ currency: string; open: number }>(
+        `SELECT currency, SUM(total - paid)::float8 AS open FROM (${ORDER_SELECT} WHERE o.status NOT IN ('cancelled')) t GROUP BY currency`,
+      ),
+      all<{ status: string; n: number }>("SELECT status, COUNT(*)::int n FROM orders GROUP BY status"),
+    ]);
+    return { newInquiries, activeOrders, appointmentsWeek, openRequests, outstanding, byStatus };
   },
 };

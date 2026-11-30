@@ -21,35 +21,36 @@ cp .env.example .env.local   # Werte anpassen
 npm run dev                  # http://localhost:3000
 ```
 
-Im Entwicklungsmodus wird beim ersten Start eine Demo-Datenbank (`data/nvar.db`) angelegt.
+Im Entwicklungsmodus wird beim ersten Start eine lokale Demo-Datenbank (`data/pglite`) angelegt – keine Installation nötig.
 Das Dashboard-Passwort ist ohne `DASHBOARD_PASSWORD` in der Entwicklung `nvar`.
 
 ## Technik
 
 - Next.js 15 (App Router, Server Actions), TypeScript, Tailwind CSS 4
 - next-intl (Sprachen + RTL), three.js / react-three-fiber (Konfigurator)
-- SQLite (better-sqlite3), Datei `data/nvar.db`; Aufmaß-Fotos in `data/uploads` (nur eingeloggt abrufbar)
-- Schriften selbst gehostet (Archivo, Vazirmatn für Arabisch/Kurdisch) – keine Google-Abhängigkeit
+- **Postgres**: auf Vercel über Neon (`DATABASE_URL`), lokal ohne Einrichtung über eingebettetes PGlite (`data/pglite`)
+- **Aufmaß-Fotos**: Vercel Blob (privat, nur eingeloggt über `/uploads/…` abrufbar), lokal `data/uploads`.
+  Fotos werden schon im Browser auf max. 1600 px verkleinert.
+- Schriften selbst gehostet (Archivo, Vazirmatn für Arabisch/Kurdisch)
 
-Wichtige Dateien: `src/lib/repo.ts` (Datenzugriff), `src/lib/actions-dashboard.ts` (Dashboard-Aktionen),
-`src/lib/catalog.ts` (Dekore, Griffe, Spülen), `src/lib/projects.ts` (Referenzen), `src/components/configurator/`.
+Wichtige Dateien: `src/lib/db.ts` (Verbindung + Schema), `src/lib/repo.ts` (Abfragen),
+`src/lib/actions-dashboard.ts` (Dashboard-Aktionen), `src/lib/catalog.ts` (Dekore, Griffe, Spülen),
+`src/lib/projects.ts` (Referenzen), `src/components/configurator/`.
 
-## Produktion
+## Deployment auf Vercel
 
-Die App braucht **dauerhaften Speicher** (SQLite + Fotos). Empfohlen: kleiner VPS (z. B. Hetzner, ~5 €/Monat)
-mit Docker und davor Cloudflare (kostenlos, HTTPS + CDN):
+1. vercel.com → **Add New → Project** → GitHub-Repo `NVAR` importieren (Framework: Next.js, nichts ändern).
+2. Im Projekt unter **Storage**:
+   - **Neon (Postgres)** anlegen und verbinden → setzt `DATABASE_URL` automatisch
+   - **Blob** anlegen und verbinden → setzt `BLOB_READ_WRITE_TOKEN` automatisch
+   - als Region jeweils Frankfurt wählen (passt zu `vercel.json` → `fra1`, am nächsten zum Irak)
+3. Unter **Settings → Environment Variables**: `DASHBOARD_PASSWORD`, `SESSION_SECRET`, die `NEXT_PUBLIC_*`-Kontaktdaten
+   und für Testumgebungen optional `NVAR_DEMO_DATA=1`.
+4. **Redeploy**. Die Tabellen legt die App beim ersten Aufruf selbst an.
 
-```bash
-docker build -t nvar .
-docker run -d -p 3000:3000 -v nvar-data:/data \
-  -e DASHBOARD_PASSWORD=... -e SESSION_SECRET=$(openssl rand -hex 32) \
-  -e NEXT_PUBLIC_PHONE="+964 ..." -e NEXT_PUBLIC_WHATSAPP=964... nvar
-```
+Danach erzeugt jeder Push automatisch ein Deployment: der `main`-Branch → Produktion, jeder andere Branch → eigene Vorschau-URL.
 
-Vercel eignet sich in dieser Form **nicht** (kein dauerhaftes Dateisystem). Dafür müsste die Datenbank auf
-Postgres (z. B. Neon/Supabase) und die Fotos auf einen Objektspeicher umgestellt werden; nötig ist dann nur ein Austausch von `src/lib/db.ts` und `src/lib/repo.ts`.
-
-Pflicht-Variablen in Produktion: `DASHBOARD_PASSWORD`, `SESSION_SECRET`. Demo-Daten nur mit `NVAR_DEMO_DATA=1`.
+Alternativ läuft die App per `Dockerfile` auf jedem Server (dann mit `DATABASE_URL` oder eingebettetem PGlite auf einem Volume).
 
 ## Offene Punkte
 

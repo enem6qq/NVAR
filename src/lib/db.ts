@@ -1,25 +1,34 @@
 import "server-only";
-import Database from "better-sqlite3";
-import fs from "node:fs";
 import path from "node:path";
 import { seedDemo } from "./seed";
 
-const DATA_DIR = process.env.NVAR_DATA_DIR ?? path.join(process.cwd(), "data");
-export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
+/**
+ * Datenbank: Postgres.
+ * - Mit DATABASE_URL (Vercel/Neon, Supabase, eigener Server) → echte Postgres-Verbindung
+ * - Ohne DATABASE_URL (lokale Entwicklung) → eingebettete Postgres (PGlite) in ./data/pglite
+ * SQL nutzt `?` als Platzhalter; sie werden automatisch zu $1, $2 … umgeschrieben.
+ */
+export type Row = Record<string, unknown>;
+export type Query = (text: string, params: unknown[]) => Promise<Row[]>;
+
+export const DATA_DIR = process.env.NVAR_DATA_DIR ?? path.join(process.cwd(), "data");
+
+// Zeitstempel als Text in UTC ("YYYY-MM-DD HH:MM:SS"), wie im ganzen Projekt verwendet
+export const NOW = `to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')`;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS customers (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   name TEXT NOT NULL,
   phone TEXT NOT NULL,
   email TEXT,
   address TEXT,
   city TEXT DEFAULT 'Sulaymaniyah',
   notes TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT ${NOW}
 );
 CREATE TABLE IF NOT EXISTS inquiries (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   customer_id INTEGER REFERENCES customers(id),
   name TEXT NOT NULL,
   phone TEXT NOT NULL,
@@ -33,10 +42,10 @@ CREATE TABLE IF NOT EXISTS inquiries (
   locale TEXT,
   status TEXT NOT NULL DEFAULT 'new',
   order_id INTEGER,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT ${NOW}
 );
 CREATE TABLE IF NOT EXISTS orders (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   number TEXT NOT NULL UNIQUE,
   customer_id INTEGER NOT NULL REFERENCES customers(id),
   inquiry_id INTEGER,
@@ -44,14 +53,14 @@ CREATE TABLE IF NOT EXISTS orders (
   address TEXT,
   status TEXT NOT NULL DEFAULT 'measure',
   currency TEXT NOT NULL DEFAULT 'IQD',
-  discount INTEGER NOT NULL DEFAULT 0,
+  discount DOUBLE PRECISION NOT NULL DEFAULT 0,
   due_date TEXT,
   notes TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT ${NOW},
+  updated_at TEXT NOT NULL DEFAULT ${NOW}
 );
 CREATE TABLE IF NOT EXISTS appointments (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   inquiry_id INTEGER,
   order_id INTEGER,
   name TEXT NOT NULL,
@@ -63,68 +72,110 @@ CREATE TABLE IF NOT EXISTS appointments (
   status TEXT NOT NULL DEFAULT 'requested',
   assignee TEXT,
   notes TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT ${NOW}
 );
 CREATE TABLE IF NOT EXISTS measurements (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   room TEXT NOT NULL,
   item_type TEXT NOT NULL,
-  width_cm REAL,
-  height_cm REAL,
-  depth_cm REAL,
+  width_cm DOUBLE PRECISION,
+  height_cm DOUBLE PRECISION,
+  depth_cm DOUBLE PRECISION,
   quantity INTEGER NOT NULL DEFAULT 1,
   decor TEXT,
   notes TEXT,
   measured_by TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT ${NOW}
 );
 CREATE TABLE IF NOT EXISTS photos (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   measurement_id INTEGER REFERENCES measurements(id) ON DELETE CASCADE,
   file TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT ${NOW}
 );
 CREATE TABLE IF NOT EXISTS quote_items (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   description TEXT NOT NULL,
-  qty REAL NOT NULL DEFAULT 1,
-  unit_price INTEGER NOT NULL DEFAULT 0
+  qty DOUBLE PRECISION NOT NULL DEFAULT 1,
+  unit_price DOUBLE PRECISION NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS payments (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-  amount INTEGER NOT NULL,
+  amount DOUBLE PRECISION NOT NULL,
   method TEXT NOT NULL DEFAULT 'cash',
   paid_at TEXT NOT NULL,
   note TEXT
 );
 CREATE TABLE IF NOT EXISTS order_events (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-  at TEXT NOT NULL DEFAULT (datetime('now')),
+  at TEXT NOT NULL DEFAULT ${NOW},
   text TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_appt_start ON appointments(starts_at);
-CREATE INDEX IF NOT EXISTS idx_meas_order ON measurements(order_id);
+CREATE INDEX IF NOT EXISTS idx_meas_order ON measurements(order_id)
 `;
 
-const g = globalThis as unknown as { __nvarDb?: Database.Database };
+function toDollar(text: string) {
+  let i = 0;
+  return text.replace(/\?/g, () => "$" + String(++i));
+}
 
-export function db(): Database.Database {
-  if (g.__nvarDb) return g.__nvarDb;
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-  const conn = new Database(path.join(DATA_DIR, "nvar.db"));
-  conn.pragma("journal_mode = WAL");
-  conn.pragma("foreign_keys = ON");
-  conn.exec(SCHEMA);
-  const empty = (conn.prepare("SELECT COUNT(*) AS n FROM customers").get() as { n: number }).n === 0;
+async function createQuery(): Promise<Query> {
+  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+  if (url) {
+    const { default: postgres } = await import("postgres");
+    const sql = postgres(url, { max: Number(process.env.DB_POOL_MAX ?? 5), idle_timeout: 20, prepare: false, onnotice: () => {} });
+    return async (text, params) => [...(await sql.unsafe(toDollar(text), params as never[]))] as Row[];
+  }
+  if (process.env.VERCEL) {
+    throw new Error("DATABASE_URL fehlt – bitte in Vercel unter Storage eine Postgres-Datenbank (Neon) verbinden.");
+  }
+  const fs = await import("node:fs");
+  const { PGlite } = await import("@electric-sql/pglite");
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const pg = new PGlite(path.join(DATA_DIR, "pglite"));
+  return async (text, params) => (await pg.query<Row>(toDollar(text), params)).rows;
+}
+
+async function init(): Promise<Query> {
+  const q = await createQuery();
+  for (const stmt of SCHEMA.split(";").map((s) => s.trim()).filter(Boolean)) await q(stmt, []);
+  const [{ n }] = (await q("SELECT COUNT(*)::int AS n FROM customers", [])) as { n: number }[];
   const demo =
     process.env.NVAR_DEMO_DATA === "1" ||
     (process.env.NODE_ENV !== "production" && process.env.NVAR_DEMO_DATA !== "0");
-  if (empty && demo) seedDemo(conn);
-  g.__nvarDb = conn;
-  return conn;
+  if (n === 0 && demo) await seedDemo(q);
+  return q;
+}
+
+const g = globalThis as unknown as { __nvarDb?: Promise<Query> };
+
+function query() {
+  if (!g.__nvarDb) {
+    g.__nvarDb = init();
+    g.__nvarDb.catch(() => {
+      g.__nvarDb = undefined;
+    });
+  }
+  return g.__nvarDb;
+}
+
+export async function all<T = Row>(text: string, ...params: unknown[]): Promise<T[]> {
+  return (await (await query())(text, params)) as T[];
+}
+export async function one<T = Row>(text: string, ...params: unknown[]): Promise<T | undefined> {
+  return (await all<T>(text, ...params))[0];
+}
+export async function run(text: string, ...params: unknown[]) {
+  await all(text, ...params);
+}
+/** INSERT … RETURNING id */
+export async function insert(text: string, ...params: unknown[]): Promise<number> {
+  const r = await one<{ id: number }>(`${text} RETURNING id`, ...params);
+  return Number(r!.id);
 }

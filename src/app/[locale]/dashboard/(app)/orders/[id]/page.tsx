@@ -15,6 +15,7 @@ import {
 import { Badge, Card, Disclosure, Empty } from "@/components/dash/ui";
 import { DecorSwatch } from "@/components/DecorSwatch";
 import { PrintButton } from "@/components/dash/PrintButton";
+import { PhotoInput } from "@/components/dash/PhotoInput";
 
 function DelBtn({ action, id, label }: { action: (fd: FormData) => Promise<void>; id: number; label: string }) {
   return (
@@ -28,17 +29,19 @@ function DelBtn({ action, id, label }: { action: (fd: FormData) => Promise<void>
 export default async function OrderPage({ params }: { params: Promise<{ locale: string; id: string }> }) {
   const { locale, id } = await params;
   setRequestLocale(locale);
-  const o = repo.order(Number(id));
+  const o = await repo.order(Number(id));
   if (!o) notFound();
   const t = await getTranslations();
   const td = (k: string, v?: Record<string, string | number>) => t(`dashboard.${k}`, v);
-  const customer = repo.customer(o.customer_id)!;
-  const meas = repo.measurements(o.id);
-  const photos = repo.photos(o.id);
-  const items = repo.quoteItems(o.id);
-  const pays = repo.payments(o.id);
-  const appts = repo.appointmentsForOrder(o.id);
-  const events = repo.events(o.id);
+  const [customer, meas, photos, items, pays, appts, events] = await Promise.all([
+    repo.customer(o.customer_id).then((c) => c!),
+    repo.measurements(o.id),
+    repo.photos(o.id),
+    repo.quoteItems(o.id),
+    repo.payments(o.id),
+    repo.appointmentsForOrder(o.id),
+    repo.events(o.id),
+  ]);
   const rooms = Array.from(new Set(meas.map((m) => m.room)));
   const subtotal = items.reduce((s, i) => s + i.qty * i.unit_price, 0);
   const m$ = (n: number) => money(n, o.currency, locale);
@@ -167,7 +170,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
                   </div>
                   <div className="col-span-2 sm:col-span-3">
                     <label className="label"><Camera size={13} className="inline" /> {td("measure.photos")}</label>
-                    <input name="photos" type="file" accept="image/*" capture="environment" multiple className="field !py-2 text-sm" />
+                    <PhotoInput capture className="field !py-2 text-sm" />
                   </div>
                   <div className="col-span-2 sm:col-span-6">
                     <label className="label">{td("measure.notes")}</label>
@@ -189,7 +192,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
             )}
             <form action={addOrderPhotos} className="no-print mt-3 flex flex-wrap items-center gap-2">
               <input type="hidden" name="order_id" value={o.id} />
-              <input name="photos" type="file" accept="image/*" multiple className="text-sm" />
+              <PhotoInput className="text-sm" />
               <button className="btn btn-ghost btn-sm"><Camera size={14} /> {td("measure.addPhotos")}</button>
             </form>
           </Card>

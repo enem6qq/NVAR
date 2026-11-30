@@ -8,8 +8,8 @@ export default async function PaymentsPage({ params }: { params: Promise<{ local
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("dashboard");
-  const pays = repo.payments();
-  const orders = repo.orders().filter((o) => o.status !== "cancelled" && o.total - o.paid > 0);
+  const pays = await repo.payments();
+  const orders = (await repo.orders()).filter((o) => o.status !== "cancelled" && o.total - o.paid > 0);
   const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const recent = pays.filter((p) => p.paid_at >= since);
   const sum = (cur: string, list: { amount: number; currency?: string }[]) => list.filter((p) => p.currency === cur).reduce((s, p) => s + p.amount, 0);

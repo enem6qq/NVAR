@@ -15,7 +15,7 @@ export default async function InquiriesPage({ params, searchParams }: { params: 
   const { status } = await searchParams;
   setRequestLocale(locale);
   const t = await getTranslations();
-  const all = repo.inquiries();
+  const all = await repo.inquiries();
   const list = status ? all.filter((i) => i.status === status) : all.filter((i) => i.status !== "converted" && i.status !== "declined");
 
   return (

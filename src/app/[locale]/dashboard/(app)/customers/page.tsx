@@ -11,7 +11,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
   setRequestLocale(locale);
   const t = await getTranslations();
   const needle = (q ?? "").toLowerCase();
-  const list = repo.customers().filter((c) => !needle || `${c.name} ${c.phone} ${c.address ?? ""}`.toLowerCase().includes(needle));
+  const list = (await repo.customers()).filter((c) => !needle || `${c.name} ${c.phone} ${c.address ?? ""}`.toLowerCase().includes(needle));
 
   return (
     <>
@@ -22,8 +22,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
       </PageHeader>
       {list.length === 0 ? <Empty>{t("dashboard.customers.empty")}</Empty> : (
         <ul className="grid gap-3 md:grid-cols-2">
-          {list.map((c) => {
-            const orders = repo.ordersForCustomer(c.id);
+          {(await Promise.all(list.map(async (c) => [c, await repo.ordersForCustomer(c.id)] as const))).map(([c, orders]) => {
             return (
               <li key={c.id} className="rounded-2xl border border-line bg-card p-4">
                 <div className="flex items-start justify-between gap-3">

@@ -11,10 +11,10 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("dashboard");
-  const s = repo.stats();
+  const s = await repo.stats();
   const user = await currentUser();
-  const upcoming = repo.appointments(new Date().toISOString().slice(0, 10), "9999").filter((a) => a.status !== "cancelled" && a.status !== "done").slice(0, 6);
-  const inquiries = repo.inquiries().slice(0, 5);
+  const upcoming = (await repo.appointments(new Date().toISOString().slice(0, 10), "9999")).filter((a) => a.status !== "cancelled" && a.status !== "done").slice(0, 6);
+  const inquiries = (await repo.inquiries()).slice(0, 5);
   const maxN = Math.max(1, ...s.byStatus.map((b) => b.n));
 
   const kpis = [

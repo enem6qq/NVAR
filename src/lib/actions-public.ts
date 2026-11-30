@@ -38,7 +38,7 @@ export async function submitInquiry(_prev: PublicFormState, fd: FormData): Promi
   }
   const message = [d.ref ? `Referenz: ${d.ref}` : null, d.message || null].filter(Boolean).join("\n") || null;
 
-  const inquiryId = repo.createInquiry({
+  const inquiryId = await repo.createInquiry({
     name: d.name,
     phone: d.phone,
     email: d.email || null,
@@ -53,9 +53,9 @@ export async function submitInquiry(_prev: PublicFormState, fd: FormData): Promi
 
   let booking = false;
   if (d.slot) {
-    const booked = repo.bookedSlots(new Date().toISOString().slice(0, 10));
+    const booked = await repo.bookedSlots(new Date().toISOString().slice(0, 10));
     if (!isBookable(d.slot, booked)) return { ok: false, error: "slot", values: raw };
-    repo.createAppointment({
+    await repo.createAppointment({
       inquiry_id: inquiryId,
       order_id: null,
       name: d.name,
@@ -68,7 +68,7 @@ export async function submitInquiry(_prev: PublicFormState, fd: FormData): Promi
       assignee: null,
       notes: null,
     });
-    repo.setInquiryStatus(inquiryId, "scheduled");
+    await repo.setInquiryStatus(inquiryId, "scheduled");
     booking = true;
   }
 

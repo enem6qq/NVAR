@@ -11,7 +11,7 @@ export default async function OrdersPage({ params, searchParams }: { params: Pro
   const { status } = await searchParams;
   setRequestLocale(locale);
   const t = await getTranslations();
-  const all = repo.orders();
+  const all = await repo.orders();
   const list = status ? all.filter((o) => o.status === status) : all.filter((o) => o.status !== "done" && o.status !== "cancelled");
 
   return (

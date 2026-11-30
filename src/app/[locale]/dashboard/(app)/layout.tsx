@@ -17,7 +17,7 @@ export default async function DashLayout({ children, params }: { children: React
   setRequestLocale(locale);
   const t = await getTranslations("dashboard.nav");
   const user = await currentUser();
-  const s = repo.stats();
+  const s = await repo.stats();
   const badges = { inquiries: s.newInquiries, calendar: s.openRequests };
   return (
     <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[240px_1fr]">

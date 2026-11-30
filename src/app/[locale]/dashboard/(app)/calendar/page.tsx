@@ -22,8 +22,8 @@ export default async function CalendarPage({ params, searchParams }: { params: P
   const wd = new Date(`${base}T12:00:00Z`).getUTCDay();
   const start = addDays(base, -((wd + 1) % 7));
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  const appts = repo.appointments(`${start}T00:00`, `${addDays(start, 7)}T00:00`);
-  const requests = repo.appointments().filter((a) => a.status === "requested");
+  const appts = await repo.appointments(`${start}T00:00`, `${addDays(start, 7)}T00:00`);
+  const requests = (await repo.appointments()).filter((a) => a.status === "requested");
 
   const StatusForms = ({ id, status }: { id: number; status: string }) => (
     <div className="flex gap-1">
