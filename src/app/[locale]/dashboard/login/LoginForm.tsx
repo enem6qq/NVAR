@@ -1,0 +1,26 @@
+"use client";
+import { useActionState } from "react";
+import { useTranslations } from "next-intl";
+import { login } from "@/lib/actions-dashboard";
+
+export function LoginForm({ next, locale }: { next?: string; locale: string }) {
+  const t = useTranslations("dashboard.login");
+  const [state, action, pending] = useActionState(login, null);
+  return (
+    <form action={action} className="space-y-4 rounded-2xl bg-card p-7">
+      <h1 className="font-display text-2xl font-bold">{t("title")}</h1>
+      <div>
+        <label className="label" htmlFor="user">{t("user")}</label>
+        <input id="user" name="user" defaultValue={state?.user ?? ""} required autoComplete="username" className="field" />
+      </div>
+      <div>
+        <label className="label" htmlFor="password">{t("password")}</label>
+        <input id="password" name="password" type="password" required autoComplete="current-password" className="field" />
+      </div>
+      {state?.error && <p className="text-sm text-bad">{t("wrong")}</p>}
+      <input type="hidden" name="next" value={next ?? ""} />
+      <input type="hidden" name="locale" value={locale} />
+      <button disabled={pending} className="btn btn-primary w-full">{t("submit")}</button>
+    </form>
+  );
+}

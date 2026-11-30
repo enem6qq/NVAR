@@ -1,0 +1,243 @@
+"use server";
+import fs from "node:fs/promises";
+import path from "node:path";
+import crypto from "node:crypto";
+import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { repo } from "./repo";
+import { requireUser } from "./auth";
+import { createSession, SESSION_COOKIE } from "./session";
+import { UPLOAD_DIR } from "./db";
+import { APPOINTMENT_KINDS, APPOINTMENT_STATUSES, CATEGORIES, CURRENCIES, INQUIRY_STATUSES, ITEM_TYPES, ORDER_STATUSES, PAYMENT_METHODS } from "./constants";
+
+const str = (fd: FormData, k: string) => {
+  const v = fd.get(k);
+  return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
+};
+const numOrNull = (fd: FormData, k: string) => {
+  const v = str(fd, k)?.replace(",", ".");
+  const n = v == null ? NaN : Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+const id = (fd: FormData, k = "id") => z.coerce.number().int().positive().parse(fd.get(k));
+const refresh = () => revalidatePath("/[locale]/dashboard", "layout");
+const loc = (fd: FormData) => (str(fd, "locale") ?? "de").replace(/[^a-z]/g, "");
+
+/* ---------- Login ---------- */
+export async function login(_: unknown, fd: FormData) {
+  const pw = str(fd, "password") ?? "";
+  const user = (str(fd, "user") ?? "Team").slice(0, 40);
+  const expected = process.env.DASHBOARD_PASSWORD ?? (process.env.NODE_ENV === "production" ? "" : "nvar");
+  const a = Buffer.from(pw), b = Buffer.from(expected);
+  if (!expected || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    await new Promise((r) => setTimeout(r, 600));
+    return { error: true, user };
+  }
+  const s = await createSession(user);
+  (await cookies()).set(SESSION_COOKIE, s.value, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: s.maxAge, path: "/" });
+  const next = str(fd, "next");
+  redirect(next && next.startsWith("/") && !next.startsWith("//") ? next : `/${loc(fd)}/dashboard`);
+}
+
+export async function logout(fd: FormData) {
+  (await cookies()).delete(SESSION_COOKIE);
+  redirect(`/${loc(fd)}/dashboard/login`);
+}
+
+/* ---------- Anfragen ---------- */
+export async function createInquiryManual(fd: FormData) {
+  await requireUser();
+  const name = z.string().min(2).parse(str(fd, "name"));
+  const phone = z.string().min(5).parse(str(fd, "phone"));
+  repo.createInquiry({
+    name,
+    phone,
+    email: str(fd, "email"),
+    address: str(fd, "address"),
+    category: z.enum(CATEGORIES).nullable().catch(null).parse(str(fd, "category")),
+    message: str(fd, "message"),
+    preferred_contact: "phone",
+    source: z.enum(["phone", "walkin", "whatsapp", "web"]).catch("phone").parse(str(fd, "source")),
+    config_json: null,
+    locale: null,
+  });
+  refresh();
+}
+
+export async function setInquiryStatus(fd: FormData) {
+  await requireUser();
+  repo.setInquiryStatus(id(fd), z.enum(INQUIRY_STATUSES).parse(str(fd, "status")));
+  refresh();
+}
+
+export async function convertInquiry(fd: FormData) {
+  const user = await requireUser();
+  const inq = repo.inquiry(id(fd));
+  if (!inq) throw new Error("Anfrage nicht gefunden");
+  const customerId = repo.findOrCreateCustomer(inq);
+  const orderId = repo.createOrder({
+    customer_id: customerId,
+    inquiry_id: inq.id,
+    title: str(fd, "title") ?? (inq.message?.split("\n")[0].slice(0, 80) || "Neuer Auftrag"),
+    address: inq.address,
+    currency: z.enum(CURRENCIES).catch("IQD").parse(str(fd, "currency")),
+    notes: [inq.message, inq.config_json ? `Konfiguration: ${inq.config_json}` : null].filter(Boolean).join("\n\n") || null,
+  });
+  repo.addEvent(orderId, `Aus Anfrage #${inq.id} erstellt (${user})`);
+  repo.setInquiryStatus(inq.id, "converted");
+  // offene Termine der Anfrage an den Auftrag hängen
+  for (const a of repo.appointments().filter((a) => a.inquiry_id === inq.id)) repo.updateAppointment(a.id, { order_id: orderId });
+  (await import("./db")).db().prepare("UPDATE inquiries SET customer_id = ?, order_id = ? WHERE id = ?").run(customerId, orderId, inq.id);
+  refresh();
+  redirect(`/${loc(fd)}/dashboard/orders/${orderId}`);
+}
+
+/* ---------- Aufträge ---------- */
+export async function createOrder(fd: FormData) {
+  await requireUser();
+  const customerId = repo.findOrCreateCustomer({
+    name: z.string().min(2).parse(str(fd, "name")),
+    phone: z.string().min(5).parse(str(fd, "phone")),
+    address: str(fd, "address"),
+  });
+  const orderId = repo.createOrder({
+    customer_id: customerId,
+    title: z.string().min(2).parse(str(fd, "title")),
+    address: str(fd, "address"),
+    currency: z.enum(CURRENCIES).catch("IQD").parse(str(fd, "currency")),
+  });
+  refresh();
+  redirect(`/${loc(fd)}/dashboard/orders/${orderId}`);
+}
+
+export async function updateOrderStatus(fd: FormData) {
+  const user = await requireUser();
+  const orderId = id(fd);
+  const status = z.enum(ORDER_STATUSES).parse(str(fd, "status"));
+  repo.updateOrder(orderId, { status });
+  repo.addEvent(orderId, `Status → ${str(fd, "label") ?? status} (${user})`);
+  refresh();
+}
+
+export async function updateOrder(fd: FormData) {
+  await requireUser();
+  repo.updateOrder(id(fd), {
+    title: z.string().min(2).parse(str(fd, "title")),
+    address: str(fd, "address"),
+    currency: z.enum(CURRENCIES).parse(str(fd, "currency")),
+    due_date: str(fd, "due_date"),
+    discount: Math.max(0, Math.round(numOrNull(fd, "discount") ?? 0)),
+    notes: str(fd, "notes"),
+  });
+  refresh();
+}
+
+/* ---------- Aufmaß ---------- */
+export async function addMeasurement(fd: FormData) {
+  const user = await requireUser();
+  const orderId = id(fd, "order_id");
+  const mId = repo.addMeasurement({
+    order_id: orderId,
+    room: z.string().min(1).max(60).parse(str(fd, "room")),
+    item_type: z.enum(ITEM_TYPES).parse(str(fd, "item_type")),
+    width_cm: numOrNull(fd, "width_cm"),
+    height_cm: numOrNull(fd, "height_cm"),
+    depth_cm: numOrNull(fd, "depth_cm"),
+    quantity: Math.max(1, Math.round(numOrNull(fd, "quantity") ?? 1)),
+    decor: str(fd, "decor"),
+    notes: str(fd, "notes"),
+    measured_by: user,
+  });
+  await savePhotos(fd, orderId, mId);
+  refresh();
+}
+
+async function savePhotos(fd: FormData, orderId: number, measurementId: number | null) {
+  const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  await fs.mkdir(UPLOAD_DIR, { recursive: true });
+  for (const f of files.slice(0, 10)) {
+    if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(f.type) || f.size > 12 * 1024 * 1024) continue;
+    const ext = f.type.split("/")[1].replace("jpeg", "jpg");
+    const name = `${orderId}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
+    await fs.writeFile(path.join(UPLOAD_DIR, name), Buffer.from(await f.arrayBuffer()));
+    repo.addPhoto(orderId, measurementId, name);
+  }
+}
+
+export async function addOrderPhotos(fd: FormData) {
+  await requireUser();
+  await savePhotos(fd, id(fd, "order_id"), null);
+  refresh();
+}
+
+export async function deleteMeasurement(fd: FormData) {
+  await requireUser();
+  repo.deleteMeasurement(id(fd));
+  refresh();
+}
+
+/* ---------- Angebot ---------- */
+export async function addQuoteItem(fd: FormData) {
+  await requireUser();
+  repo.addQuoteItem({
+    order_id: id(fd, "order_id"),
+    description: z.string().min(1).max(300).parse(str(fd, "description")),
+    qty: numOrNull(fd, "qty") ?? 1,
+    unit_price: Math.round(numOrNull(fd, "unit_price") ?? 0),
+  });
+  refresh();
+}
+export async function deleteQuoteItem(fd: FormData) {
+  await requireUser();
+  repo.deleteQuoteItem(id(fd));
+  refresh();
+}
+
+/* ---------- Zahlungen ---------- */
+export async function addPayment(fd: FormData) {
+  const user = await requireUser();
+  const orderId = id(fd, "order_id");
+  const amount = Math.round(z.number().positive().parse(numOrNull(fd, "amount")));
+  repo.addPayment({
+    order_id: orderId,
+    amount,
+    method: z.enum(PAYMENT_METHODS).parse(str(fd, "method")),
+    paid_at: str(fd, "paid_at") ?? new Date().toISOString().slice(0, 10),
+    note: str(fd, "note"),
+  });
+  repo.addEvent(orderId, `Zahlung erfasst: ${amount} (${user})`);
+  refresh();
+}
+export async function deletePayment(fd: FormData) {
+  await requireUser();
+  repo.deletePayment(id(fd));
+  refresh();
+}
+
+/* ---------- Termine ---------- */
+export async function createAppointment(fd: FormData) {
+  await requireUser();
+  const when = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).parse(str(fd, "starts_at"));
+  const orderId = numOrNull(fd, "order_id");
+  repo.createAppointment({
+    inquiry_id: null,
+    order_id: orderId,
+    name: z.string().min(2).parse(str(fd, "name")),
+    phone: str(fd, "phone"),
+    address: str(fd, "address"),
+    starts_at: `${when}:00+03:00`,
+    duration_min: Math.round(numOrNull(fd, "duration_min") ?? 90),
+    kind: z.enum(APPOINTMENT_KINDS).parse(str(fd, "kind")),
+    status: "confirmed",
+    assignee: str(fd, "assignee"),
+    notes: str(fd, "notes"),
+  });
+  refresh();
+}
+export async function setAppointmentStatus(fd: FormData) {
+  await requireUser();
+  repo.updateAppointment(id(fd), { status: z.enum(APPOINTMENT_STATUSES).parse(str(fd, "status")) });
+  refresh();
+}
