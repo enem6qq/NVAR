@@ -379,7 +379,11 @@
       "openConfig": "Open in 3D",
       "convert": "Convert to order",
       "toOrder": "Go to order",
-      "setStatus": "Status"
+      "setStatus": "Status",
+      "open": "Open",
+      "replyMail": "Reply by email",
+      "replySubject": "Your enquiry at NVAR",
+      "replyBody": "Hello {name},\n\nthank you for your enquiry at NVAR.\n\n\n\nKind regards\nNVAR"
     },
     "orders": {
       "title": "Orders",
@@ -424,7 +428,24 @@
       "discount": "Discount",
       "total": "Total",
       "add": "Add item",
-      "empty": "No items yet."
+      "empty": "No items yet.",
+      "pdf": "Quote as PDF",
+      "doc": "Quote",
+      "docNo": "Quote no.",
+      "date": "Date",
+      "customer": "Customer",
+      "validity": "This quote is valid for 14 days. Prices include delivery and installation in Sulaymaniyah unless stated otherwise.",
+      "paidSoFar": "Already paid",
+      "remaining": "Remaining",
+      "signCompany": "NVAR",
+      "signCustomer": "Customer",
+      "print": "Print / save as PDF",
+      "printHint": "In the print dialog choose “Save as PDF” as destination. You can then send the file via WhatsApp or email.",
+      "sendWhatsapp": "Send via WhatsApp",
+      "sendMail": "Send by email",
+      "message": "Hello {name}, here is your quote from NVAR ({number}) for {total}. We will send the PDF right away. Feel free to contact us with any questions.",
+      "back": "Back to order",
+      "noItems": "No items yet – please add items in the order first."
     },
     "payments": {
       "title": "Payments",
@@ -451,7 +472,8 @@
       "when": "Date & time",
       "kind": "Type",
       "requests": "Open appointment requests",
-      "empty": "No appointments this week."
+      "empty": "No appointments this week.",
+      "allUpcoming": "All upcoming appointments"
     },
     "customers": {
       "title": "Customers",

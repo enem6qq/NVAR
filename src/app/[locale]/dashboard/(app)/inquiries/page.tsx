@@ -16,13 +16,15 @@ export default async function InquiriesPage({ params, searchParams }: { params: 
   setRequestLocale(locale);
   const t = await getTranslations();
   const all = await repo.inquiries();
-  const list = status ? all.filter((i) => i.status === status) : all.filter((i) => i.status !== "converted" && i.status !== "declined");
+  const open = all.filter((i) => i.status !== "converted" && i.status !== "declined");
+  const list = status === "all" ? all : status ? all.filter((i) => i.status === status) : open;
 
   return (
     <>
       <PageHeader title={t("dashboard.inquiries.title")} />
       <nav className="mb-5 flex flex-wrap gap-2">
-        <Link href="/dashboard/inquiries" className={`btn btn-sm ${!status ? "btn-primary" : "btn-ghost"}`}>{t("common.all")}</Link>
+        <Link href="/dashboard/inquiries" className={`btn btn-sm ${!status ? "btn-primary" : "btn-ghost"}`}>{t("dashboard.inquiries.open")} <span className="opacity-50">{open.length}</span></Link>
+        <Link href="/dashboard/inquiries?status=all" className={`btn btn-sm ${status === "all" ? "btn-primary" : "btn-ghost"}`}>{t("common.all")} <span className="opacity-50">{all.length}</span></Link>
         {INQUIRY_STATUSES.map((s) => (
           <Link key={s} href={`/dashboard/inquiries?status=${s}`} className={`btn btn-sm ${status === s ? "btn-primary" : "btn-ghost"}`}>
             {t(`dashboard.inquiryStatus.${s}`)} <span className="opacity-50">{all.filter((i) => i.status === s).length}</span>
@@ -79,7 +81,7 @@ export default async function InquiriesPage({ params, searchParams }: { params: 
               <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
                 <a href={telHref(i.phone)} className="inline-flex items-center gap-1.5 font-medium hover:underline" dir="ltr"><Phone size={14} /> {i.phone}</a>
                 <a href={waHref(`Hallo ${i.name}, hier ist NVAR …`, i.phone)} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 font-medium text-[#128C7E] hover:underline"><MessageCircle size={14} /> WhatsApp</a>
-                {i.email && <a href={`mailto:${i.email}`} className="inline-flex items-center gap-1.5 hover:underline"><Mail size={14} /> {i.email}</a>}
+                {i.email && <a href={`mailto:${i.email}?subject=${encodeURIComponent(t("dashboard.inquiries.replySubject"))}&body=${encodeURIComponent(t("dashboard.inquiries.replyBody", { name: i.name }))}`} className="inline-flex items-center gap-1.5 font-medium hover:underline"><Mail size={14} /> {t("dashboard.inquiries.replyMail")} ({i.email})</a>}
                 {i.address && <span className="inline-flex items-center gap-1.5 text-muted"><MapPin size={14} /> {i.address}</span>}
               </div>
 

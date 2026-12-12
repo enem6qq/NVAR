@@ -379,7 +379,11 @@
       "openConfig": "In 3D öffnen",
       "convert": "In Auftrag umwandeln",
       "toOrder": "Zum Auftrag",
-      "setStatus": "Status"
+      "setStatus": "Status",
+      "open": "Offen",
+      "replyMail": "Per E-Mail antworten",
+      "replySubject": "Ihre Anfrage bei NVAR",
+      "replyBody": "Hallo {name},\n\nvielen Dank für Ihre Anfrage bei NVAR.\n\n\n\nMit freundlichen Grüßen\nNVAR"
     },
     "orders": {
       "title": "Aufträge",
@@ -424,7 +428,24 @@
       "discount": "Rabatt",
       "total": "Gesamt",
       "add": "Position hinzufügen",
-      "empty": "Noch keine Positionen."
+      "empty": "Noch keine Positionen.",
+      "pdf": "Angebot als PDF",
+      "doc": "Angebot",
+      "docNo": "Angebot Nr.",
+      "date": "Datum",
+      "customer": "Kunde",
+      "validity": "Dieses Angebot ist 14 Tage gültig. Preise inklusive Lieferung und Montage in Sulaimaniyya, sofern nicht anders angegeben.",
+      "paidSoFar": "Bereits bezahlt",
+      "remaining": "Restbetrag",
+      "signCompany": "NVAR",
+      "signCustomer": "Kunde",
+      "print": "Drucken / als PDF speichern",
+      "printHint": "Im Druckfenster als Ziel „Als PDF speichern“ wählen. Die Datei kannst du dann per WhatsApp oder E-Mail schicken.",
+      "sendWhatsapp": "Per WhatsApp senden",
+      "sendMail": "Per E-Mail senden",
+      "message": "Hallo {name}, hier ist Ihr Angebot von NVAR ({number}) über {total}. Die PDF-Datei schicken wir Ihnen gleich dazu. Bei Fragen melden Sie sich gern.",
+      "back": "Zurück zum Auftrag",
+      "noItems": "Noch keine Positionen – bitte zuerst im Auftrag Positionen anlegen."
     },
     "payments": {
       "title": "Zahlungen",
@@ -451,7 +472,8 @@
       "when": "Datum & Uhrzeit",
       "kind": "Art",
       "requests": "Offene Terminwünsche",
-      "empty": "Keine Termine in dieser Woche."
+      "empty": "Keine Termine in dieser Woche.",
+      "allUpcoming": "Alle kommenden Termine"
     },
     "customers": {
       "title": "Kunden",

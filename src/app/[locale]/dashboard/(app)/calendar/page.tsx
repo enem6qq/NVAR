@@ -24,6 +24,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const appts = await repo.appointments(`${start}T00:00`, `${addDays(start, 7)}T00:00`);
   const requests = (await repo.appointments()).filter((a) => a.status === "requested");
+  const upcoming = (await repo.appointments(today, "9999")).filter((a) => a.status !== "cancelled" && a.status !== "done");
 
   const StatusForms = ({ id, status }: { id: number; status: string }) => (
     <div className="flex gap-1">
@@ -101,12 +102,12 @@ export default async function CalendarPage({ params, searchParams }: { params: P
         })}
       </div>
 
-      <Card title={td("overview.upcoming")} className="mt-6">
-        {appts.length === 0 ? (
-          <p className="text-sm text-muted">{td("calendar.empty")}</p>
+      <Card title={td("calendar.allUpcoming")} className="mt-6">
+        {upcoming.length === 0 ? (
+          <p className="text-sm text-muted">{td("overview.noneUpcoming")}</p>
         ) : (
           <ul className="divide-y divide-line">
-            {appts.map((a) => (
+            {upcoming.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                 <span className="w-28 font-semibold tabular-nums" dir="ltr">{dateTime(a.starts_at, locale)}</span>
                 <Badge status={a.status}>{td(`apptStatus.${a.status}`)}</Badge>

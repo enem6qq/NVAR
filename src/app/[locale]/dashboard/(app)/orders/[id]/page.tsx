@@ -223,7 +223,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
           </Card>
 
           {/* ANGEBOT */}
-          <Card title={td("quote.title")}>
+          <Card title={td("quote.title")} action={<Link href={`/dashboard/orders/${o.id}/quote`} className="no-print btn btn-ghost btn-sm">{td("quote.pdf")}</Link>}>
             {items.length === 0 ? (
               <Empty>{td("quote.empty")}</Empty>
             ) : (
