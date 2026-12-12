@@ -73,7 +73,7 @@ export function ContactForm({ days, initialTab, category, refId, config }: { day
       {tab === "booking" && (
         <fieldset className="mb-8">
           <legend className="label">{t("contact.chooseDay")}</legend>
-          <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
             {days.map((d) => {
               const full = !d.closed && d.slots.every((s) => s.taken);
               const disabled = d.closed || full;
@@ -86,13 +86,13 @@ export function ContactForm({ days, initialTab, category, refId, config }: { day
                     setDay(d.date);
                     setSlot("");
                   }}
-                  className={`flex w-[4.6rem] shrink-0 snap-start flex-col items-center rounded-xl border px-2 py-3 text-center transition ${
+                  className={`flex min-w-0 flex-col items-center rounded-xl border px-1 py-3 text-center transition ${
                     day === d.date ? "border-ink bg-ink text-paper" : "border-line bg-paper hover:border-ink"
                   } disabled:cursor-not-allowed disabled:opacity-40`}
                 >
                   <span className="text-xs uppercase opacity-70">{fmt(locale, d.date, { weekday: "short" })}</span>
                   <span className="font-display text-2xl font-bold">{fmt(locale, d.date, { day: "numeric" })}</span>
-                  <span className="text-[0.7rem] opacity-70">{d.closed ? t("contact.closed") : fmt(locale, d.date, { month: "short" })}</span>
+                  <span className="max-w-full truncate text-[0.7rem] opacity-70">{d.closed ? t("contact.closed") : fmt(locale, d.date, { month: "short" })}</span>
                 </button>
               );
             })}

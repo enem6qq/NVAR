@@ -62,7 +62,7 @@ export default async function ContactPage({
             </p>
           </div>
         </aside>
-        <div className="lg:col-span-8">
+        <div className="min-w-0 lg:col-span-8">
           <ContactForm
             days={days}
             initialTab={sp.tab === "booking" ? "booking" : "inquiry"}
