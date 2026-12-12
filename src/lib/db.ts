@@ -192,14 +192,36 @@ export async function one<T = Row>(text: string, ...params: unknown[]): Promise<
 export async function run(text: string, ...params: unknown[]) {
   await all(text, ...params);
 }
-/** Verbindung prüfen – liefert null oder die Fehlermeldung */
-export async function dbError(): Promise<string | null> {
+/** Nicht geheime Eckdaten der Verbindung für Fehlermeldungen (ohne Passwort) */
+function dbTarget() {
+  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+  if (!url) return "lokale Datenbank";
   try {
-    await all("SELECT 1");
+    const u = new URL(url);
+    return `Host ${u.hostname}, Port ${u.port || "5432"}, Benutzer ${decodeURIComponent(u.username)}`;
+  } catch {
+    return "DATABASE_URL ist keine gültige Adresse (Sonderzeichen im Passwort oder eckige Klammern?)";
+  }
+}
+
+/** Verbindung prüfen – liefert null oder die Fehlermeldung. Bricht nach 12 s hart ab. */
+export async function dbError(): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      all("SELECT 1"),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Zeitüberschreitung: keine Antwort nach 12 Sekunden")), 12000);
+      }),
+    ]);
     return null;
   } catch (e) {
     console.error("database check failed", e);
-    return (e instanceof Error ? e.message : String(e)).replace(/postgres(ql)?:\/\/\S+/gi, "[URL]").slice(0, 300);
+    g.__nvarDb = undefined; // nächster Versuch baut die Verbindung neu auf
+    const msg = (e instanceof Error ? e.message : String(e)).replace(/postgres(ql)?:\/\/\S+/gi, "[URL]").slice(0, 300);
+    return `${msg} · ${dbTarget()}`;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
