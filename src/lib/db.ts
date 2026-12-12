@@ -134,6 +134,35 @@ function toDollar(text: string) {
   return text.replace(/\?/g, () => "$" + String(++i));
 }
 
+/** SQL-Literal für einen Wert (für das einfache Abfrageprotokoll) */
+function literal(v: unknown): string {
+  if (v === null || v === undefined) return "NULL";
+  if (typeof v === "number") {
+    if (!Number.isFinite(v)) throw new Error("Ungültige Zahl in Datenbank-Abfrage");
+    return String(v);
+  }
+  if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+  const str = String(v);
+  if (str.includes("\0")) throw new Error("Ungültiges Zeichen in Datenbank-Abfrage");
+  const quoted = str.replace(/'/g, "''");
+  return str.includes("\\") ? `E'${quoted.replace(/\\/g, "\\\\")}'` : `'${quoted}'`;
+}
+
+/**
+ * Platzhalter `?` durch sicher maskierte Werte ersetzen. So läuft jede Abfrage als eine einzige
+ * Nachricht (einfaches Protokoll) – das funktioniert zuverlässig hinter Transaction-Poolern wie
+ * Supabase, bei denen vorbereitete Abfragen parallel hängen bleiben können.
+ */
+function inline(text: string, params: unknown[]) {
+  let i = 0;
+  const out = text.replace(/\?/g, () => {
+    if (i >= params.length) throw new Error("Zu wenige Parameter für Datenbank-Abfrage");
+    return literal(params[i++]);
+  });
+  if (i !== params.length) throw new Error("Zu viele Parameter für Datenbank-Abfrage");
+  return out;
+}
+
 async function createQuery(): Promise<Query> {
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
   if (url) {
@@ -144,11 +173,25 @@ async function createQuery(): Promise<Query> {
       idle_timeout: 20,
       connect_timeout: 10,
       prepare: false,
+      ...({ max_pipeline: 0 } as object),
       onnotice: () => {},
       // Supabase/Neon verlangen bzw. empfehlen TLS
       ...(local || /sslmode=/.test(url) ? {} : { ssl: "require" as const }),
     });
-    return async (text, params) => [...(await sql.unsafe(toDollar(text), params as never[]))] as Row[];
+    return (text, params) => {
+      // Keine Abfrage darf endlos hängen – lieber ein sichtbarer Fehler
+      const q = sql.unsafe(inline(text, params)).simple();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      return Promise.race([
+        q.then((rows) => [...rows] as Row[]),
+        new Promise<Row[]>((_, reject) => {
+          timer = setTimeout(() => {
+            q.cancel();
+            reject(new Error("Datenbank-Abfrage: Zeitüberschreitung nach 15 s"));
+          }, 15000);
+        }),
+      ]).finally(() => clearTimeout(timer));
+    };
   }
   if (process.env.VERCEL) {
     throw new Error("DATABASE_URL fehlt – bitte in Vercel unter Storage eine Postgres-Datenbank (Neon) verbinden.");
