@@ -10,8 +10,8 @@ export default async function LoginPage({ params, searchParams }: { params: Prom
   const missing = [
     prod && !process.env.DASHBOARD_PASSWORD && "DASHBOARD_PASSWORD",
     prod && (process.env.SESSION_SECRET ?? "").length < 16 && "SESSION_SECRET (min. 16 Zeichen)",
-    process.env.VERCEL && !(process.env.DATABASE_URL ?? process.env.POSTGRES_URL) && "DATABASE_URL (Storage → Neon)",
-    process.env.VERCEL && !process.env.BLOB_READ_WRITE_TOKEN && "BLOB_READ_WRITE_TOKEN (Storage → Blob)",
+    process.env.VERCEL && !(process.env.DATABASE_URL ?? process.env.POSTGRES_URL) && "DATABASE_URL (Supabase oder Neon)",
+    process.env.VERCEL && !process.env.BLOB_READ_WRITE_TOKEN && !(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) && "Foto-Speicher: SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (oder Vercel Blob)",
   ].filter(Boolean) as string[];
   return (
     <div className="grid min-h-dvh place-items-center bg-ink px-4">
