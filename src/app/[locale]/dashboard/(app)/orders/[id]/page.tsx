@@ -10,12 +10,13 @@ import { encodeConfig, fromMeasurement } from "@/lib/configurator";
 import { APPOINTMENT_KINDS, CURRENCIES, ITEM_TYPES, ORDER_STATUSES, PAYMENT_METHODS } from "@/lib/constants";
 import {
   addMeasurement, addOrderPhotos, addPayment, addQuoteItem, createAppointment,
-  deleteMeasurement, deletePayment, deleteQuoteItem, setAppointmentStatus, updateOrder, updateOrderStatus,
+  deleteDesign, deleteMeasurement, deletePayment, deleteQuoteItem, setAppointmentStatus, updateOrder, updateOrderStatus,
 } from "@/lib/actions-dashboard";
 import { Badge, Card, Disclosure, Empty } from "@/components/dash/ui";
 import { DecorSwatch } from "@/components/DecorSwatch";
 import { PrintButton } from "@/components/dash/PrintButton";
 import { PhotoInput } from "@/components/dash/PhotoInput";
+import { ConfigSummary } from "@/components/dash/ConfigSummary";
 
 function DelBtn({ action, id, label }: { action: (fd: FormData) => Promise<void>; id: number; label: string }) {
   return (
@@ -33,7 +34,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
   if (!o) notFound();
   const t = await getTranslations();
   const td = (k: string, v?: Record<string, string | number>) => t(`dashboard.${k}`, v);
-  const [customer, meas, photos, items, pays, appts, events] = await Promise.all([
+  const [customer, meas, photos, items, pays, appts, events, designs] = await Promise.all([
     repo.customer(o.customer_id).then((c) => c!),
     repo.measurements(o.id),
     repo.photos(o.id),
@@ -41,6 +42,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
     repo.payments(o.id),
     repo.appointmentsForOrder(o.id),
     repo.events(o.id),
+    repo.designs(o.id),
   ]);
   const rooms = Array.from(new Set(meas.map((m) => m.room)));
   const subtotal = items.reduce((s, i) => s + i.qty * i.unit_price, 0);
@@ -111,7 +113,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
                           {m.decor && <span className="inline-flex items-center gap-1.5 text-sm"><DecorSwatch id={m.decor} className="size-3.5 rounded-full" />{t(`decors.${m.decor}`)}</span>}
                           <span className="ms-auto flex items-center gap-1">
                             {cfg && (
-                              <Link href={`/configurator?c=${encodeConfig(cfg)}&from=measure`} target="_blank" className="no-print inline-flex items-center gap-1 rounded-full bg-paper-2 px-2.5 py-1 text-xs font-semibold hover:bg-accent">
+                              <Link href={`/dashboard/planner?order=${o.id}&from=measure&c=${encodeConfig(cfg)}`} className="no-print inline-flex items-center gap-1 rounded-full bg-paper-2 px-2.5 py-1 text-xs font-semibold hover:bg-accent">
                                 <Box size={13} /> {td("measure.open3d")}
                               </Link>
                             )}
@@ -195,6 +197,29 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
               <PhotoInput className="text-sm" />
               <button className="btn btn-ghost btn-sm"><Camera size={14} /> {td("measure.addPhotos")}</button>
             </form>
+          </Card>
+
+          {/* 3D-ENTWÜRFE */}
+          <Card
+            title={td("planner.designs")}
+            action={<Link href={`/dashboard/planner?order=${o.id}`} className="no-print btn btn-ghost btn-sm"><Box size={14} /> {td("planner.newDesign")}</Link>}
+          >
+            {designs.length === 0 ? (
+              <Empty>{td("planner.empty")}</Empty>
+            ) : (
+              <ul className="space-y-2">
+                {designs.map((d) => (
+                  <li key={d.id}>
+                    <div className="mb-1 flex items-center gap-2 text-sm">
+                      <strong className="flex-1">{d.name}</strong>
+                      <span className="text-xs text-muted">{d.created_by} · {dateTime(d.updated_at, locale)}</span>
+                      <DelBtn action={deleteDesign} id={d.id} label={t("common.delete")} />
+                    </div>
+                    <ConfigSummary json={d.config_json} href={`/dashboard/planner?design=${d.id}`} linkLabel={td("planner.open")} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
 
           {/* ANGEBOT */}

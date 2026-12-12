@@ -55,7 +55,11 @@
     "marble_nero": "Marmor Nero",
     "marble_bianco": "Marmor Bianco",
     "travertine": "Travertin",
-    "groups": { "wood": "Holz", "lacquer": "Lack", "stone": "Stein" }
+    "groups": {
+      "wood": "Holz",
+      "lacquer": "Lack",
+      "stone": "Stein"
+    }
   },
   "handles": {
     "none": "Grifflos (Push)",
@@ -75,10 +79,22 @@
     "servicesEyebrow": "Leistungen",
     "servicesTitle": "Vom ersten Maß bis zur letzten Schraube.",
     "services": {
-      "kitchen": { "title": "Küchen", "text": "Küchen nach Maß, abgestimmt auf Raum, Anschlüsse und Ihren Alltag – mit Granitspülen und Arbeitsplatten nach Wahl." },
-      "wardrobe": { "title": "Schränke & Einbauten", "text": "Einbauschränke von Wand zu Wand und bis unter die Decke. Jeder Zentimeter wird genutzt." },
-      "table": { "title": "Tische", "text": "Esstische, Couchtische, Beistelltische – unsere Lamellen-Füße sind ein Markenzeichen geworden." },
-      "living": { "title": "Wohnmöbel", "text": "TV-Lowboards, Konsolen, Spiegel und Einzelstücke mit eigener Formensprache." }
+      "kitchen": {
+        "title": "Küchen",
+        "text": "Küchen nach Maß, abgestimmt auf Raum, Anschlüsse und Ihren Alltag – mit Granitspülen und Arbeitsplatten nach Wahl."
+      },
+      "wardrobe": {
+        "title": "Schränke & Einbauten",
+        "text": "Einbauschränke von Wand zu Wand und bis unter die Decke. Jeder Zentimeter wird genutzt."
+      },
+      "table": {
+        "title": "Tische",
+        "text": "Esstische, Couchtische, Beistelltische – unsere Lamellen-Füße sind ein Markenzeichen geworden."
+      },
+      "living": {
+        "title": "Wohnmöbel",
+        "text": "TV-Lowboards, Konsolen, Spiegel und Einzelstücke mit eigener Formensprache."
+      }
     },
     "featuredEyebrow": "Aus der Werkstatt",
     "featuredTitle": "Ausgewählte Projekte",
@@ -86,10 +102,22 @@
     "processEyebrow": "Ablauf",
     "processTitle": "So arbeiten wir mit Ihnen",
     "process": {
-      "1": { "title": "Anfrage", "text": "Per Telefon, WhatsApp oder online – Sie sagen uns, was Sie sich vorstellen." },
-      "2": { "title": "Aufmaß vor Ort", "text": "Wir kommen zu Ihnen, messen alles digital auf und zeigen Ihnen Muster und Farben." },
-      "3": { "title": "Planung & Angebot", "text": "Sie bekommen eine 3D-Ansicht und ein klares Angebot. Gefertigt wird erst nach Ihrer Freigabe." },
-      "4": { "title": "Fertigung & Montage", "text": "In unserer Werkstatt gebaut, bei Ihnen montiert – sauber und termingerecht." }
+      "1": {
+        "title": "Anfrage",
+        "text": "Per Telefon, WhatsApp oder online – Sie sagen uns, was Sie sich vorstellen."
+      },
+      "2": {
+        "title": "Aufmaß vor Ort",
+        "text": "Wir kommen zu Ihnen, messen alles digital auf und zeigen Ihnen Muster und Farben."
+      },
+      "3": {
+        "title": "Planung & Angebot",
+        "text": "Sie bekommen eine 3D-Ansicht und ein klares Angebot. Gefertigt wird erst nach Ihrer Freigabe."
+      },
+      "4": {
+        "title": "Fertigung & Montage",
+        "text": "In unserer Werkstatt gebaut, bei Ihnen montiert – sauber und termingerecht."
+      }
     },
     "configEyebrow": "Online-Konfigurator",
     "configTitle": "Planen Sie Ihr Möbel in 3D.",
@@ -135,7 +163,11 @@
     "title": "Ihr Möbel nach Maß",
     "intro": "Wählen Sie den Typ, geben Sie Ihre Maße ein und sehen Sie das Ergebnis sofort in 3D. Die Vorschau ist eine Planungshilfe – die finalen Maße nehmen wir beim Aufmaß.",
     "type": "Möbeltyp",
-    "types": { "wardrobe": "Schrank", "table": "Tisch", "kitchen": "Küchenzeile" },
+    "types": {
+      "wardrobe": "Schrank",
+      "table": "Tisch",
+      "kitchen": "Küche"
+    },
     "dimensions": "Maße",
     "doors": "Türen",
     "drawers": "Schubladen unten",
@@ -144,10 +176,17 @@
     "topDecor": "Platte",
     "baseDecor": "Fuß",
     "shape": "Form",
-    "shapes": { "rect": "Rechteckig", "round": "Rund" },
+    "shapes": {
+      "rect": "Rechteckig",
+      "round": "Rund"
+    },
     "base": "Fuß",
-    "bases": { "fluted": "Lamellen", "pedestal": "Konus", "legs": "Vier Beine" },
-    "modules": "Unterschränke",
+    "bases": {
+      "fluted": "Lamellen",
+      "pedestal": "Konus",
+      "legs": "Vier Beine"
+    },
+    "modules": "Unterschränke (Rückwand)",
     "upper": "Hängeschränke",
     "worktop": "Arbeitsplatte",
     "sink": "Spüle",
@@ -158,7 +197,52 @@
     "reset": "Zurücksetzen",
     "dragHint": "Ziehen zum Drehen · Scrollen zum Zoomen",
     "loading": "3D-Ansicht wird geladen …",
-    "staffBanner": "Aus Aufmaß geladen"
+    "staffBanner": "Aus Aufmaß geladen",
+    "layout": "Form",
+    "layouts": {
+      "straight": "Gerade",
+      "l_left": "L-Form links",
+      "l_right": "L-Form rechts",
+      "u": "U-Form"
+    },
+    "backWall": "Rückwand",
+    "leftLen": "Schenkel links",
+    "rightLen": "Schenkel rechts",
+    "island": "Kücheninsel",
+    "islandWidth": "Insel Breite",
+    "islandDepth": "Insel Tiefe",
+    "customColor": "Eigene Farbe",
+    "proTitle": "Schränke einzeln planen",
+    "proHint": "Typ und Breite jedes Schranks festlegen. Eckschränke (60 cm) werden automatisch ergänzt.",
+    "runs": {
+      "a": "Rückwand",
+      "left": "Schenkel links",
+      "right": "Schenkel rechts",
+      "island": "Insel"
+    },
+    "moduleKinds": {
+      "door": "Türschrank",
+      "drawers": "Schubladen",
+      "sink": "Spülenschrank",
+      "hob": "Kochfeld",
+      "oven": "Backofen",
+      "dishwasher": "Geschirrspüler",
+      "fridge": "Kühlschrank (hoch)",
+      "tall": "Hochschrank"
+    },
+    "moduleWidth": "Breite in cm",
+    "addModule": "Schrank",
+    "removeModule": "Schrank entfernen",
+    "autoModules": "Automatisch",
+    "free": "frei",
+    "saveImage": "Bild",
+    "saveTitle": "Entwurf speichern",
+    "designName": "Name, z. B. Küche Variante A",
+    "noOrder": "Ohne Auftrag",
+    "saveDesign": "Speichern",
+    "saveChanges": "Änderungen speichern",
+    "saveCopy": "Als Kopie",
+    "saved": "Entwurf gespeichert."
   },
   "contact": {
     "eyebrow": "Kontakt & Termin",
@@ -185,7 +269,7 @@
     "directTitle": "Direkt erreichen",
     "hours": "Sa–Do · 9–18 Uhr",
     "workshop": "Werkstatt",
-    "workshopAddress": "Industriegebiet, Sulaimaniyya, Region Kurdistan, Irak",
+    "workshopAddress": "Sulaimaniyya, Region Kurdistan, Irak",
     "privacy": "Ihre Daten verwenden wir nur, um Ihre Anfrage zu bearbeiten."
   },
   "footer": {
@@ -217,14 +301,16 @@
       "payments": "Zahlungen",
       "customers": "Kunden",
       "website": "Zur Website",
-      "logout": "Abmelden"
+      "logout": "Abmelden",
+      "planner": "Planer"
     },
     "login": {
       "title": "Mitarbeiter-Login",
       "password": "Passwort",
       "user": "Ihr Name",
       "submit": "Anmelden",
-      "wrong": "Passwort falsch."
+      "wrong": "Passwort falsch.",
+      "setup": "Einrichtung unvollständig. In Vercel fehlt noch:"
     },
     "overview": {
       "hello": "Hallo {name}",
@@ -266,8 +352,21 @@
       "done": "Erledigt",
       "cancelled": "Abgesagt"
     },
-    "source": { "web": "Website", "configurator": "Konfigurator", "phone": "Telefon", "walkin": "Werkstatt", "whatsapp": "WhatsApp" },
-    "methods": { "cash": "Bar", "fib": "FIB", "fastpay": "FastPay", "zaincash": "ZainCash", "transfer": "Überweisung", "other": "Sonstiges" },
+    "source": {
+      "web": "Website",
+      "configurator": "Konfigurator",
+      "phone": "Telefon",
+      "walkin": "Werkstatt",
+      "whatsapp": "WhatsApp"
+    },
+    "methods": {
+      "cash": "Bar",
+      "fib": "FIB",
+      "fastpay": "FastPay",
+      "zaincash": "ZainCash",
+      "transfer": "Überweisung",
+      "other": "Sonstiges"
+    },
     "inquiries": {
       "title": "Anfragen",
       "new": "Anfrage erfassen",
@@ -357,6 +456,16 @@
       "title": "Kunden",
       "orders": "Aufträge",
       "empty": "Noch keine Kunden."
+    },
+    "planner": {
+      "title": "3D-Planer",
+      "intro": "Erweiterte Planung fürs Team: Schränke einzeln festlegen, Geräte setzen, eigene Farben, als Entwurf am Auftrag speichern oder als Bild exportieren.",
+      "designs": "3D-Entwürfe",
+      "newDesign": "Neuer Entwurf",
+      "empty": "Noch keine Entwürfe.",
+      "open": "Öffnen",
+      "saved": "Gespeicherte Entwürfe",
+      "editing": "Entwurf: {name}"
     }
   }
 }

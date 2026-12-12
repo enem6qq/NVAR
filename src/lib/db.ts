@@ -116,6 +116,15 @@ CREATE TABLE IF NOT EXISTS order_events (
   at TEXT NOT NULL DEFAULT ${NOW},
   text TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS designs (
+  id SERIAL PRIMARY KEY,
+  order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+  name TEXT NOT NULL,
+  config_json TEXT NOT NULL,
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT ${NOW},
+  updated_at TEXT NOT NULL DEFAULT ${NOW}
+);
 CREATE INDEX IF NOT EXISTS idx_appt_start ON appointments(starts_at);
 CREATE INDEX IF NOT EXISTS idx_meas_order ON measurements(order_id)
 `;

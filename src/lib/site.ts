@@ -1,9 +1,11 @@
 export const SITE = {
   name: "NVAR",
-  phone: process.env.NEXT_PUBLIC_PHONE ?? "+964 770 000 0000",
-  whatsapp: process.env.NEXT_PUBLIC_WHATSAPP ?? "9647700000000",
+  phone: process.env.NEXT_PUBLIC_PHONE ?? "+964 770 159 7871",
+  whatsapp: process.env.NEXT_PUBLIC_WHATSAPP ?? "9647701597871",
   email: process.env.NEXT_PUBLIC_EMAIL ?? "info@nvar.example",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  url:
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000"),
   instagram: "https://instagram.com/",
 };
 

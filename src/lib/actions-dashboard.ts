@@ -8,6 +8,7 @@ import { repo } from "./repo";
 import { requireUser } from "./auth";
 import { createSession, SESSION_COOKIE } from "./session";
 import { saveUpload } from "./storage";
+import { encodeConfig, sanitize } from "./configurator";
 import { APPOINTMENT_KINDS, APPOINTMENT_STATUSES, CATEGORIES, CURRENCIES, INQUIRY_STATUSES, ITEM_TYPES, ORDER_STATUSES, PAYMENT_METHODS } from "./constants";
 
 const str = (fd: FormData, k: string) => {
@@ -25,13 +26,16 @@ const loc = (fd: FormData) => (str(fd, "locale") ?? "de").replace(/[^a-z]/g, "")
 
 /* ---------- Login ---------- */
 export async function login(_: unknown, fd: FormData) {
+  if (process.env.NODE_ENV === "production" && (!process.env.DASHBOARD_PASSWORD || (process.env.SESSION_SECRET ?? "").length < 16)) {
+    return { error: true, setup: true, user: "" };
+  }
   const pw = str(fd, "password") ?? "";
   const user = (str(fd, "user") ?? "Team").slice(0, 40);
   const expected = process.env.DASHBOARD_PASSWORD ?? (process.env.NODE_ENV === "production" ? "" : "nvar");
   const a = Buffer.from(pw), b = Buffer.from(expected);
   if (!expected || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     await new Promise((r) => setTimeout(r, 600));
-    return { error: true, user };
+    return { error: true, setup: false, user };
   }
   const s = await createSession(user);
   (await cookies()).set(SESSION_COOKIE, s.value, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: s.maxAge, path: "/" });
@@ -172,6 +176,28 @@ export async function addOrderPhotos(fd: FormData) {
 export async function deleteMeasurement(fd: FormData) {
   await requireUser();
   await repo.deleteMeasurement(id(fd));
+  refresh();
+}
+
+/* ---------- 3D-Entwürfe ---------- */
+export async function saveDesign(fd: FormData) {
+  const user = await requireUser();
+  const config = sanitize(JSON.parse(z.string().max(20000).parse(str(fd, "config"))));
+  const data = {
+    order_id: numOrNull(fd, "order_id"),
+    name: z.string().min(1).max(120).parse(str(fd, "name")),
+    config_json: JSON.stringify(config),
+  };
+  let designId = numOrNull(fd, "id");
+  if (designId && !str(fd, "copy")) await repo.updateDesign(designId, data);
+  else designId = await repo.createDesign({ ...data, created_by: user });
+  if (data.order_id) await repo.touchOrder(data.order_id);
+  refresh();
+  redirect(`/${loc(fd)}/dashboard/planner?design=${designId}&saved=1&c=${encodeConfig(config)}`);
+}
+export async function deleteDesign(fd: FormData) {
+  await requireUser();
+  await repo.deleteDesign(id(fd));
   refresh();
 }
 

@@ -52,6 +52,18 @@ Danach erzeugt jeder Push automatisch ein Deployment: der `main`-Branch → Prod
 
 Alternativ läuft die App per `Dockerfile` auf jedem Server (dann mit `DATABASE_URL` oder eingebettetem PGlite auf einem Volume).
 
+## E-Mail bei neuen Anfragen
+
+Jede Anfrage, Terminbuchung und gesendete Konfiguration wird im Dashboard gespeichert und zusätzlich per E-Mail
+verschickt, sobald `RESEND_API_KEY` gesetzt ist (Empfänger: `NOTIFY_EMAIL`).
+Ohne verifizierte Domain stellt Resend nur an die Adresse zu, mit der das Resend-Konto angelegt wurde –
+das Konto also mit der Empfänger-Adresse anlegen.
+
+## Planer fürs Team
+
+`/de/dashboard/planner`: Küche in Gerade/L/U mit Insel, Schränke einzeln (Typ + Breite, Geräte), freie Farben,
+Entwürfe am Auftrag speichern, Bild-Export. Kunden sehen im öffentlichen Konfigurator nur die einfache Variante.
+
 ## Offene Punkte
 
 - Echte Kontaktdaten (Telefon, WhatsApp, E-Mail, Werkstatt-Adresse) über `.env` setzen

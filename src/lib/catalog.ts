@@ -24,7 +24,11 @@ export const DECORS: Decor[] = [
   { id: "travertine", color: "#CDB79A", veins: "#B39A7B", roughness: 0.6, group: "stone" },
 ];
 
-export const decorById = (id: string | null | undefined) => DECORS.find((d) => d.id === id) ?? DECORS[0];
+export const isCustomColor = (id: string | null | undefined): boolean => typeof id === "string" && /^#[0-9a-f]{6}$/i.test(id);
+
+// Katalog-Dekor oder freie Lackfarbe (#rrggbb)
+export const decorById = (id: string | null | undefined): Decor =>
+  isCustomColor(id) ? { id: id as string, color: id as string, roughness: 0.75, group: "lacquer" } : (DECORS.find((d) => d.id === id) ?? DECORS[0]);
 
 export const HANDLES = ["none", "bar_black", "bar_brass", "knob_black"] as const;
 export type Handle = (typeof HANDLES)[number];

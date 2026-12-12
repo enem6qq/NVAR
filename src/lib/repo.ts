@@ -10,6 +10,7 @@ export type Measurement = { id: number; order_id: number; room: string; item_typ
 export type Photo = { id: number; order_id: number; measurement_id: number | null; file: string; created_at: string };
 export type QuoteItem = { id: number; order_id: number; description: string; qty: number; unit_price: number };
 export type Payment = { id: number; order_id: number; amount: number; method: string; paid_at: string; note: string | null };
+export type Design = { id: number; order_id: number | null; name: string; config_json: string; created_by: string | null; created_at: string; updated_at: string; order_number?: string | null };
 export type OrderEvent = { id: number; order_id: number; at: string; text: string };
 
 const ORDER_SELECT = `
@@ -136,6 +137,26 @@ export const repo = {
   },
   addPhoto(orderId: number, measurementId: number | null, file: string) {
     return run("INSERT INTO photos (order_id, measurement_id, file) VALUES (?,?,?)", orderId, measurementId, file);
+  },
+
+  // ---------- 3D-Entwürfe ----------
+  designs(orderId?: number) {
+    const base = "SELECT d.*, o.number AS order_number FROM designs d LEFT JOIN orders o ON o.id = d.order_id";
+    return orderId
+      ? all<Design>(`${base} WHERE d.order_id = ? ORDER BY d.updated_at DESC`, orderId)
+      : all<Design>(`${base} ORDER BY d.updated_at DESC LIMIT 60`);
+  },
+  design(id: number) {
+    return one<Design>("SELECT * FROM designs WHERE id = ?", id);
+  },
+  createDesign(d: { order_id: number | null; name: string; config_json: string; created_by: string | null }) {
+    return insert("INSERT INTO designs (order_id, name, config_json, created_by) VALUES (?,?,?,?)", d.order_id, d.name, d.config_json, d.created_by);
+  },
+  updateDesign(id: number, d: { order_id: number | null; name: string; config_json: string }) {
+    return run(`UPDATE designs SET order_id = ?, name = ?, config_json = ?, updated_at = ${NOW} WHERE id = ?`, d.order_id, d.name, d.config_json, id);
+  },
+  deleteDesign(id: number) {
+    return run("DELETE FROM designs WHERE id = ?", id);
   },
 
   // ---------- Angebot ----------

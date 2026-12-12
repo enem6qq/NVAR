@@ -6,13 +6,20 @@ export default async function LoginPage({ params, searchParams }: { params: Prom
   const { locale } = await params;
   const { next } = await searchParams;
   setRequestLocale(locale);
+  const prod = process.env.NODE_ENV === "production";
+  const missing = [
+    prod && !process.env.DASHBOARD_PASSWORD && "DASHBOARD_PASSWORD",
+    prod && (process.env.SESSION_SECRET ?? "").length < 16 && "SESSION_SECRET (min. 16 Zeichen)",
+    process.env.VERCEL && !(process.env.DATABASE_URL ?? process.env.POSTGRES_URL) && "DATABASE_URL (Storage → Neon)",
+    process.env.VERCEL && !process.env.BLOB_READ_WRITE_TOKEN && "BLOB_READ_WRITE_TOKEN (Storage → Blob)",
+  ].filter(Boolean) as string[];
   return (
     <div className="grid min-h-dvh place-items-center bg-ink px-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex justify-center">
           <Logo light size={40} />
         </div>
-        <LoginForm next={next} locale={locale} />
+        <LoginForm next={next} locale={locale} missing={missing} />
       </div>
     </div>
   );

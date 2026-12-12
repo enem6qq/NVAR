@@ -1,7 +1,8 @@
 "use server";
 import { z } from "zod";
 import { repo } from "./repo";
-import { notify } from "./notify";
+import { notify, siteLink } from "./notify";
+import { encodeConfig, sanitize } from "./configurator";
 import { isBookable } from "./booking";
 import { BOOKING, CATEGORIES } from "./constants";
 
@@ -38,50 +39,77 @@ export async function submitInquiry(_prev: PublicFormState, fd: FormData): Promi
   }
   const message = [d.ref ? `Referenz: ${d.ref}` : null, d.message || null].filter(Boolean).join("\n") || null;
 
-  const inquiryId = await repo.createInquiry({
-    name: d.name,
-    phone: d.phone,
-    email: d.email || null,
-    address: d.address || null,
-    category: d.category || null,
-    message,
-    preferred_contact: d.preferred,
-    source: config ? "configurator" : "web",
-    config_json: config,
-    locale: d.locale ?? null,
-  });
-
+  // 1) In der Datenbank speichern (Dashboard)
+  let saved = false;
   let booking = false;
-  if (d.slot) {
-    const booked = await repo.bookedSlots(new Date().toISOString().slice(0, 10));
-    if (!isBookable(d.slot, booked)) return { ok: false, error: "slot", values: raw };
-    await repo.createAppointment({
-      inquiry_id: inquiryId,
-      order_id: null,
+  try {
+    const inquiryId = await repo.createInquiry({
       name: d.name,
       phone: d.phone,
+      email: d.email || null,
       address: d.address || null,
-      starts_at: d.slot,
-      duration_min: BOOKING.durationMin,
-      kind: "measure",
-      status: "requested",
-      assignee: null,
-      notes: null,
+      category: d.category || null,
+      message,
+      preferred_contact: d.preferred,
+      source: config ? "configurator" : "web",
+      config_json: config,
+      locale: d.locale ?? null,
     });
-    await repo.setInquiryStatus(inquiryId, "scheduled");
-    booking = true;
+    saved = true;
+    if (d.slot) {
+      const booked = await repo.bookedSlots(new Date().toISOString().slice(0, 10));
+      if (!isBookable(d.slot, booked)) return { ok: false, error: "slot", values: raw };
+      await repo.createAppointment({
+        inquiry_id: inquiryId,
+        order_id: null,
+        name: d.name,
+        phone: d.phone,
+        address: d.address || null,
+        starts_at: d.slot,
+        duration_min: BOOKING.durationMin,
+        kind: "measure",
+        status: "requested",
+        assignee: null,
+        notes: null,
+      });
+      await repo.setInquiryStatus(inquiryId, "scheduled");
+      booking = true;
+    }
+  } catch (e) {
+    console.error("inquiry could not be stored", e);
   }
 
-  await notify(`Neue ${booking ? "Terminanfrage" : "Anfrage"}: ${d.name}`, [
-    `Name: ${d.name}`,
-    `Telefon: ${d.phone} (bevorzugt: ${d.preferred})`,
-    d.email ? `E-Mail: ${d.email}` : null,
-    d.address ? `Adresse: ${d.address}` : null,
-    d.category ? `Kategorie: ${d.category}` : null,
-    d.slot ? `Wunschtermin: ${d.slot}` : null,
-    message ? `\n${message}` : null,
-    config ? `\nKonfiguration: ${config}` : null,
-  ]);
+  // 2) E-Mail an das Unternehmen
+  let configLine: string | null = null;
+  let configLink: [string, string][] = [];
+  if (config) {
+    const c = sanitize(JSON.parse(config));
+    configLine =
+      c.type === "kitchen"
+        ? `Küche (${c.layout}) ${c.width} cm${c.island ? ` + Insel ${c.islandWidth}×${c.islandDepth}` : ""}`
+        : c.type === "table"
+          ? `Tisch ${c.width}×${c.depth}×${c.height} cm`
+          : `Schrank ${c.width}×${c.height}×${c.depth} cm, ${c.doors} Türen`;
+    configLink = [["Konfiguration in 3D öffnen", siteLink(`/de/dashboard/planner?c=${encodeConfig(c)}`)]];
+  }
+  const mailed = await notify({
+    subject: `${config ? "Neue Konfiguration" : d.slot ? "Neue Terminanfrage" : "Neue Anfrage"}: ${d.name}`,
+    rows: [
+      ["Name", d.name],
+      ["Telefon", d.phone],
+      ["Kontakt per", d.preferred],
+      ["E-Mail", d.email],
+      ["Adresse", d.address],
+      ["Kategorie", d.category],
+      ["Wunschtermin", d.slot ? d.slot.replace("T", " ").slice(0, 16) : null],
+      ["Konfiguration", configLine],
+    ],
+    text: message,
+    links: [...configLink, ["Anfragen im Dashboard", siteLink("/de/dashboard/inquiries")]],
+    replyTo: d.email || null,
+  });
 
+  // Nur wenn weder Speichern noch E-Mail geklappt hat, bekommt der Kunde einen Fehler
+  if (!saved && !mailed) return { ok: false, error: "server", values: raw };
   return { ok: true, booking };
 }

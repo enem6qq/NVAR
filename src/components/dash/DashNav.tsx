@@ -1,12 +1,13 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
-import { LayoutGrid, Inbox, Hammer, CalendarDays, Wallet, Users } from "lucide-react";
+import { LayoutGrid, Inbox, Hammer, CalendarDays, Wallet, Users, Box } from "lucide-react";
 
 export const DASH_LINKS = [
   { href: "/dashboard", key: "overview", icon: LayoutGrid },
   { href: "/dashboard/inquiries", key: "inquiries", icon: Inbox },
   { href: "/dashboard/orders", key: "orders", icon: Hammer },
+  { href: "/dashboard/planner", key: "planner", icon: Box },
   { href: "/dashboard/calendar", key: "calendar", icon: CalendarDays },
   { href: "/dashboard/payments", key: "payments", icon: Wallet },
   { href: "/dashboard/customers", key: "customers", icon: Users },
@@ -27,7 +28,7 @@ export function DashNav({ badges = {} }: { badges?: Partial<Record<string, numbe
         ))}
       </nav>
       {/* Mobile: untere Navigationsleiste */}
-      <nav className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-line bg-card/95 backdrop-blur lg:hidden">
+      <nav className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-7 border-t border-line bg-card/95 backdrop-blur lg:hidden">
         {DASH_LINKS.map(({ href, key, icon: Icon }) => (
           <Link key={href} href={href} className={`relative flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${active(href) ? "text-ink" : "text-muted"}`}>
             <Icon size={20} />

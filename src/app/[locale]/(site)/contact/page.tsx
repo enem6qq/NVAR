@@ -24,7 +24,12 @@ export default async function ContactPage({
   const sp = await searchParams;
   setRequestLocale(locale);
   const t = await getTranslations("contact");
-  const days = buildDays(await repo.bookedSlots(new Date().toISOString().slice(0, 10)));
+  // Formular auch anzeigen, wenn die Datenbank gerade nicht erreichbar ist
+  const booked = await repo.bookedSlots(new Date().toISOString().slice(0, 10)).catch((e) => {
+    console.error("bookedSlots failed", e);
+    return [] as string[];
+  });
+  const days = buildDays(booked);
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-24 pt-28 sm:px-6 lg:px-8 lg:pt-36">

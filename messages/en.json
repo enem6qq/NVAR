@@ -55,7 +55,11 @@
     "marble_nero": "Nero marble",
     "marble_bianco": "Bianco marble",
     "travertine": "Travertine",
-    "groups": { "wood": "Wood", "lacquer": "Lacquer", "stone": "Stone" }
+    "groups": {
+      "wood": "Wood",
+      "lacquer": "Lacquer",
+      "stone": "Stone"
+    }
   },
   "handles": {
     "none": "Handleless (push)",
@@ -75,10 +79,22 @@
     "servicesEyebrow": "Services",
     "servicesTitle": "From the first measurement to the last screw.",
     "services": {
-      "kitchen": { "title": "Kitchens", "text": "Made-to-measure kitchens planned around your room, connections and daily routine – with granite sinks and worktops of your choice." },
-      "wardrobe": { "title": "Wardrobes & built-ins", "text": "Wall-to-wall, floor-to-ceiling wardrobes. Every centimetre is put to use." },
-      "table": { "title": "Tables", "text": "Dining, coffee and side tables – our fluted bases have become a signature." },
-      "living": { "title": "Living room", "text": "TV units, consoles, mirrors and one-off pieces with a language of their own." }
+      "kitchen": {
+        "title": "Kitchens",
+        "text": "Made-to-measure kitchens planned around your room, connections and daily routine – with granite sinks and worktops of your choice."
+      },
+      "wardrobe": {
+        "title": "Wardrobes & built-ins",
+        "text": "Wall-to-wall, floor-to-ceiling wardrobes. Every centimetre is put to use."
+      },
+      "table": {
+        "title": "Tables",
+        "text": "Dining, coffee and side tables – our fluted bases have become a signature."
+      },
+      "living": {
+        "title": "Living room",
+        "text": "TV units, consoles, mirrors and one-off pieces with a language of their own."
+      }
     },
     "featuredEyebrow": "From the workshop",
     "featuredTitle": "Selected projects",
@@ -86,10 +102,22 @@
     "processEyebrow": "Process",
     "processTitle": "How we work with you",
     "process": {
-      "1": { "title": "Enquiry", "text": "By phone, WhatsApp or online – tell us what you have in mind." },
-      "2": { "title": "Measuring on site", "text": "We visit you, measure everything digitally and bring samples and colours." },
-      "3": { "title": "Design & quote", "text": "You get a 3D view and a clear quote. Production only starts after your approval." },
-      "4": { "title": "Build & install", "text": "Built in our workshop, installed at your home – clean and on schedule." }
+      "1": {
+        "title": "Enquiry",
+        "text": "By phone, WhatsApp or online – tell us what you have in mind."
+      },
+      "2": {
+        "title": "Measuring on site",
+        "text": "We visit you, measure everything digitally and bring samples and colours."
+      },
+      "3": {
+        "title": "Design & quote",
+        "text": "You get a 3D view and a clear quote. Production only starts after your approval."
+      },
+      "4": {
+        "title": "Build & install",
+        "text": "Built in our workshop, installed at your home – clean and on schedule."
+      }
     },
     "configEyebrow": "Online configurator",
     "configTitle": "Design your piece in 3D.",
@@ -135,7 +163,11 @@
     "title": "Your made-to-measure piece",
     "intro": "Choose a type, enter your dimensions and see the result in 3D instantly. The preview is a planning aid – we take the final measurements on site.",
     "type": "Furniture type",
-    "types": { "wardrobe": "Wardrobe", "table": "Table", "kitchen": "Kitchen run" },
+    "types": {
+      "wardrobe": "Wardrobe",
+      "table": "Table",
+      "kitchen": "Kitchen"
+    },
     "dimensions": "Dimensions",
     "doors": "Doors",
     "drawers": "Drawers at bottom",
@@ -144,10 +176,17 @@
     "topDecor": "Top",
     "baseDecor": "Base",
     "shape": "Shape",
-    "shapes": { "rect": "Rectangular", "round": "Round" },
+    "shapes": {
+      "rect": "Rectangular",
+      "round": "Round"
+    },
     "base": "Base",
-    "bases": { "fluted": "Fluted", "pedestal": "Cone", "legs": "Four legs" },
-    "modules": "Base cabinets",
+    "bases": {
+      "fluted": "Fluted",
+      "pedestal": "Cone",
+      "legs": "Four legs"
+    },
+    "modules": "Base cabinets (back wall)",
     "upper": "Wall cabinets",
     "worktop": "Worktop",
     "sink": "Sink",
@@ -158,7 +197,52 @@
     "reset": "Reset",
     "dragHint": "Drag to rotate · scroll to zoom",
     "loading": "Loading 3D view …",
-    "staffBanner": "Loaded from measurement"
+    "staffBanner": "Loaded from measurement",
+    "layout": "Layout",
+    "layouts": {
+      "straight": "Straight",
+      "l_left": "L-shape left",
+      "l_right": "L-shape right",
+      "u": "U-shape"
+    },
+    "backWall": "Back wall",
+    "leftLen": "Left leg",
+    "rightLen": "Right leg",
+    "island": "Kitchen island",
+    "islandWidth": "Island width",
+    "islandDepth": "Island depth",
+    "customColor": "Custom colour",
+    "proTitle": "Plan cabinets individually",
+    "proHint": "Set type and width of every cabinet. Corner units (60 cm) are added automatically.",
+    "runs": {
+      "a": "Back wall",
+      "left": "Left leg",
+      "right": "Right leg",
+      "island": "Island"
+    },
+    "moduleKinds": {
+      "door": "Door cabinet",
+      "drawers": "Drawers",
+      "sink": "Sink unit",
+      "hob": "Hob",
+      "oven": "Oven",
+      "dishwasher": "Dishwasher",
+      "fridge": "Fridge (tall)",
+      "tall": "Tall unit"
+    },
+    "moduleWidth": "Width in cm",
+    "addModule": "Cabinet",
+    "removeModule": "Remove cabinet",
+    "autoModules": "Automatic",
+    "free": "free",
+    "saveImage": "Image",
+    "saveTitle": "Save design",
+    "designName": "Name, e.g. Kitchen option A",
+    "noOrder": "No order",
+    "saveDesign": "Save",
+    "saveChanges": "Save changes",
+    "saveCopy": "As copy",
+    "saved": "Design saved."
   },
   "contact": {
     "eyebrow": "Contact & booking",
@@ -185,7 +269,7 @@
     "directTitle": "Reach us directly",
     "hours": "Sat–Thu · 9am–6pm",
     "workshop": "Workshop",
-    "workshopAddress": "Industrial area, Sulaymaniyah, Kurdistan Region, Iraq",
+    "workshopAddress": "Sulaymaniyah, Kurdistan Region, Iraq",
     "privacy": "We only use your data to handle your enquiry."
   },
   "footer": {
@@ -217,14 +301,16 @@
       "payments": "Payments",
       "customers": "Customers",
       "website": "View website",
-      "logout": "Log out"
+      "logout": "Log out",
+      "planner": "Planner"
     },
     "login": {
       "title": "Staff login",
       "password": "Password",
       "user": "Your name",
       "submit": "Log in",
-      "wrong": "Wrong password."
+      "wrong": "Wrong password.",
+      "setup": "Setup incomplete. Still missing in Vercel:"
     },
     "overview": {
       "hello": "Hello {name}",
@@ -238,12 +324,49 @@
       "pipeline": "Orders by status",
       "noneUpcoming": "No appointments scheduled."
     },
-    "inquiryStatus": { "new": "New", "contacted": "Contacted", "scheduled": "Scheduled", "converted": "Order", "declined": "Declined" },
-    "orderStatus": { "measure": "Measuring", "quote": "Quote", "confirmed": "Confirmed", "production": "In production", "install": "Installation", "done": "Completed", "cancelled": "Cancelled" },
-    "apptKind": { "measure": "Measuring", "consult": "Consultation", "install": "Installation", "delivery": "Delivery" },
-    "apptStatus": { "requested": "Requested", "confirmed": "Confirmed", "done": "Done", "cancelled": "Cancelled" },
-    "source": { "web": "Website", "configurator": "Configurator", "phone": "Phone", "walkin": "Workshop", "whatsapp": "WhatsApp" },
-    "methods": { "cash": "Cash", "fib": "FIB", "fastpay": "FastPay", "zaincash": "ZainCash", "transfer": "Bank transfer", "other": "Other" },
+    "inquiryStatus": {
+      "new": "New",
+      "contacted": "Contacted",
+      "scheduled": "Scheduled",
+      "converted": "Order",
+      "declined": "Declined"
+    },
+    "orderStatus": {
+      "measure": "Measuring",
+      "quote": "Quote",
+      "confirmed": "Confirmed",
+      "production": "In production",
+      "install": "Installation",
+      "done": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "apptKind": {
+      "measure": "Measuring",
+      "consult": "Consultation",
+      "install": "Installation",
+      "delivery": "Delivery"
+    },
+    "apptStatus": {
+      "requested": "Requested",
+      "confirmed": "Confirmed",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "source": {
+      "web": "Website",
+      "configurator": "Configurator",
+      "phone": "Phone",
+      "walkin": "Workshop",
+      "whatsapp": "WhatsApp"
+    },
+    "methods": {
+      "cash": "Cash",
+      "fib": "FIB",
+      "fastpay": "FastPay",
+      "zaincash": "ZainCash",
+      "transfer": "Bank transfer",
+      "other": "Other"
+    },
     "inquiries": {
       "title": "Enquiries",
       "new": "Log enquiry",
@@ -329,6 +452,20 @@
       "requests": "Open appointment requests",
       "empty": "No appointments this week."
     },
-    "customers": { "title": "Customers", "orders": "Orders", "empty": "No customers yet." }
+    "customers": {
+      "title": "Customers",
+      "orders": "Orders",
+      "empty": "No customers yet."
+    },
+    "planner": {
+      "title": "3D planner",
+      "intro": "Extended planning for the team: set each cabinet, place appliances, custom colours, save designs to an order or export an image.",
+      "designs": "3D designs",
+      "newDesign": "New design",
+      "empty": "No designs yet.",
+      "open": "Open",
+      "saved": "Saved designs",
+      "editing": "Design: {name}"
+    }
   }
 }

@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls, ContactShadows } from "@react-three/drei";
 import { decorById, SINKS, type Handle } from "@/lib/catalog";
-import type { FurnitureConfig, KitchenConfig, TableConfig, WardrobeConfig } from "@/lib/configurator";
+import { KITCHEN_DEPTH, hasLeft, hasRight, kitchenRun, type FurnitureConfig, type KitchenConfig, type KitchenModule, type TableConfig, type WardrobeConfig } from "@/lib/configurator";
 
 const CM = 0.01;
 
@@ -291,63 +291,248 @@ function Table({ c, showDims }: { c: TableConfig; showDims: boolean }) {
   );
 }
 
-/* ---------- Küchenzeile ---------- */
-function Kitchen({ c, showDims }: { c: KitchenConfig; showDims: boolean }) {
-  const front = useDecor(c.decor);
-  const top = useDecor(c.worktop);
-  const W = c.width * CM, D = 0.6, plinth = 0.1, carcH = 0.82, T = 0.04, gap = 0.003, frontT = 0.019;
-  const mw = W / c.modules;
-  const sink = SINKS.find((s) => s.id === c.sink);
-  const sinkIdx = Math.floor((c.modules - 1) / 2);
-  const upperY = 1.45, upperH = 0.72, upperD = 0.35;
-  const zf = 0; // Vorderkante der Fronten
-  return (
-    <group position={[0, 0, -D / 2]}>
-      <Box size={[W, plinth, D - 0.06]} position={[0, plinth / 2, -0.03]} material={darkMat} />
-      <Box size={[W, carcH, D - frontT]} position={[0, plinth + carcH / 2, -frontT / 2]} material={front} />
-      {Array.from({ length: c.modules }).map((_, i) => {
-        const x = -W / 2 + mw * (i + 0.5);
-        const drawers = i % 3 === 2 && i !== sinkIdx;
-        return drawers ? (
-          [0, 1, 2].map((r) => {
-            const h = carcH / 3;
-            const y = plinth + h * (r + 0.5);
-            return (
-              <group key={`${i}-${r}`}>
-                <Box size={[mw - gap * 2, h - gap * 2, frontT]} position={[x, y, D / 2 + zf]} material={front} />
-                <HandleMesh kind={c.handle} position={[x, y + h / 2 - 0.05, D / 2 + 0.03]} vertical={false} length={Math.min(0.3, mw * 0.5)} />
-              </group>
-            );
-          })
-        ) : (
+/* ---------- Küche (gerade, L, U, Insel) ---------- */
+const KP = { plinth: 0.1, carcH: 0.82, T: 0.04, gap: 0.003, frontT: 0.019, upperY: 1.45, upperH: 0.72, upperD: 0.35, D: KITCHEN_DEPTH * CM };
+const TALL_H = KP.upperY + KP.upperH - KP.plinth;
+const isTall = (k: string) => k === "tall" || k === "fridge";
+const glassMat = new THREE.MeshStandardMaterial({ color: "#0c0c0d", roughness: 0.08, metalness: 0.4 });
+const steelMat = new THREE.MeshStandardMaterial({ color: "#c9ccd0", roughness: 0.45, metalness: 0.25 });
+
+type Placed = KitchenModule & { x: number }; // x = linke Kante in m
+
+type RunProps = {
+  items: Placed[];
+  length: number;
+  depth?: number;
+  upper: boolean;
+  front: THREE.Material;
+  top: THREE.Material;
+  handle: Handle;
+  sinkSize?: { w: number; d: number };
+  upperPadStart?: number;
+  upperPadEnd?: number;
+  overhang?: number;
+};
+
+/** Eine Schrankzeile: lokal x = 0…length entlang der Wand, z = 0 (Wand) … depth (Front) */
+function Run({ items, length, depth = KP.D, upper, front, top, handle, sinkSize, upperPadStart = 0, upperPadEnd = 0, overhang = 0.01 }: RunProps) {
+  const { plinth, carcH, T, gap, frontT, upperY, upperH, upperD } = KP;
+  const zf = depth - frontT / 2;
+  const hz = depth + 0.012;
+  const yTop = plinth + carcH + T;
+
+  // Arbeitsplatte: durchgehend, nur von Hochschränken unterbrochen
+  const segs: [number, number][] = [];
+  let from = -overhang;
+  for (const m of [...items].sort((a, b) => a.x - b.x).filter((m) => isTall(m.kind))) {
+    if (m.x > from + 0.01) segs.push([from, m.x]);
+    from = m.x + m.width * CM;
+  }
+  if (length + overhang > from + 0.01) segs.push([from, length + overhang]);
+
+  const doors = (x: number, w: number, y: number, h: number, hy: number, len = 0.22) => {
+    const n = w > 0.65 ? 2 : 1;
+    return Array.from({ length: n }).map((_, i) => {
+      const dw = w / n;
+      const cx = x + dw * (i + 0.5);
+      const hx = n === 2 ? (i === 0 ? x + dw - 0.04 : x + dw + 0.04) : x + w - 0.05;
+      return (
+        <group key={i}>
+          <Box size={[dw - gap * 2, h - gap * 2, frontT]} position={[cx, y, zf]} material={front} />
+          <HandleMesh kind={handle} position={[hx, hy, hz]} vertical length={len} />
+        </group>
+      );
+    });
+  };
+  const drawers = (x: number, w: number, y0: number, hTotal: number, n: number) =>
+    Array.from({ length: n }).map((_, r) => {
+      const h = hTotal / n;
+      const y = y0 + h * (r + 0.5);
+      return (
+        <group key={r}>
+          <Box size={[w - gap * 2, h - gap * 2, frontT]} position={[x + w / 2, y, zf]} material={front} />
+          <HandleMesh kind={handle} position={[x + w / 2, y + h / 2 - 0.05, hz]} vertical={false} length={Math.min(0.3, w * 0.5)} />
+        </group>
+      );
+    });
+  const upperUnit = (key: string, x: number, w: number) => (
+    <group key={key}>
+      <Box size={[w - gap * 2, upperH, upperD - frontT]} position={[x + w / 2, upperY + upperH / 2, (upperD - frontT) / 2]} material={front} />
+      {(w > 0.65 ? [0, 1] : [0]).map((i, _, arr) => {
+        const dw = w / arr.length;
+        return (
           <group key={i}>
-            <Box size={[mw - gap * 2, carcH - gap * 2, frontT]} position={[x, plinth + carcH / 2, D / 2 + zf]} material={front} />
-            <HandleMesh kind={c.handle} position={[x + mw / 2 - 0.05, plinth + carcH - 0.12, D / 2 + 0.03]} vertical />
+            <Box size={[dw - gap * 2, upperH - gap * 2, frontT]} position={[x + dw * (i + 0.5), upperY + upperH / 2, upperD - frontT / 2]} material={front} />
+            <HandleMesh kind={handle} position={[arr.length === 2 ? (i === 0 ? x + dw - 0.04 : x + dw + 0.04) : x + w - 0.05, upperY + 0.08, upperD + 0.012]} vertical length={0.14} />
           </group>
         );
       })}
-      {/* Arbeitsplatte */}
-      <Box size={[W + 0.02, T, D + 0.02]} position={[0, plinth + carcH + T / 2, 0.01]} material={top} />
-      {sink && (
-        <mesh position={[-W / 2 + mw * (sinkIdx + 0.5), plinth + carcH + T + 0.001, 0.03]} rotation={[-Math.PI / 2, 0, 0]} material={sinkMat}>
-          <planeGeometry args={[Math.min(sink.w / 1000, W * 0.9), sink.d / 1000]} />
+    </group>
+  );
+
+  return (
+    <group>
+      <Box size={[length, plinth, depth - 0.06]} position={[length / 2, plinth / 2, (depth - 0.06) / 2]} material={darkMat} />
+      {segs.map(([a, b], i) => (
+        <Box key={`w${i}`} size={[b - a, T, depth + overhang * 2]} position={[(a + b) / 2, plinth + carcH + T / 2, depth / 2]} material={top} />
+      ))}
+      {items.map((m, i) => {
+        const w = m.width * CM;
+        const x = m.x;
+        const cx = x + w / 2;
+        const tall = isTall(m.kind);
+        const h = tall ? TALL_H : carcH;
+        const yMid = plinth + carcH / 2;
+        return (
+          <group key={i}>
+            <Box size={[w, h, depth - frontT]} position={[cx, plinth + h / 2, (depth - frontT) / 2]} material={front} />
+            {(m.kind === "door" || m.kind === "sink") && doors(x, w, yMid, carcH, plinth + carcH - 0.14)}
+            {(m.kind === "drawers" || m.kind === "hob") && drawers(x, w, plinth, carcH, 3)}
+            {m.kind === "dishwasher" && drawers(x, w, plinth, carcH, 1)}
+            {m.kind === "oven" && (
+              <>
+                {drawers(x, w, plinth, carcH - 0.6, 1)}
+                <Box size={[w - gap * 2, 0.6 - gap * 2, frontT]} position={[cx, plinth + carcH - 0.3, zf]} material={glassMat} />
+                <mesh position={[cx, plinth + carcH - 0.07, hz + 0.01]} rotation={[0, 0, Math.PI / 2]} material={steelMat}>
+                  <cylinderGeometry args={[0.007, 0.007, w * 0.8, 12]} />
+                </mesh>
+              </>
+            )}
+            {tall &&
+              (() => {
+                const split = m.kind === "fridge" ? TALL_H * 0.36 : TALL_H * 0.5;
+                return (
+                  <>
+                    {doors(x, w, plinth + split / 2, split, plinth + split - 0.18, 0.26)}
+                    {doors(x, w, plinth + split + (TALL_H - split) / 2, TALL_H - split, plinth + split + 0.18, 0.26)}
+                  </>
+                );
+              })()}
+            {m.kind === "sink" && (
+              <>
+                <mesh position={[cx, yTop + 0.001, depth / 2 + 0.03]} rotation={[-Math.PI / 2, 0, 0]} material={sinkMat}>
+                  <planeGeometry args={[Math.min(sinkSize?.w ?? 0.8, w - 0.06), Math.min(sinkSize?.d ?? 0.44, depth - 0.12)]} />
+                </mesh>
+                <mesh position={[cx, yTop + 0.13, depth / 2 - 0.2]} material={steelMat} castShadow>
+                  <cylinderGeometry args={[0.012, 0.014, 0.26, 12]} />
+                </mesh>
+                <mesh position={[cx, yTop + 0.25, depth / 2 - 0.12]} rotation={[Math.PI / 2, 0, 0]} material={steelMat}>
+                  <cylinderGeometry args={[0.01, 0.01, 0.17, 12]} />
+                </mesh>
+              </>
+            )}
+            {m.kind === "hob" && (
+              <mesh position={[cx, yTop + 0.002, depth / 2]} rotation={[-Math.PI / 2, 0, 0]} material={glassMat}>
+                <planeGeometry args={[Math.min(0.58, w - 0.04), Math.min(0.5, depth - 0.1)]} />
+              </mesh>
+            )}
+            {upper && !tall && m.kind === "hob" && (
+              <>
+                <Box size={[w - 0.02, 0.08, upperD + 0.1]} position={[cx, upperY + 0.04, (upperD + 0.1) / 2]} material={steelMat} />
+                <Box size={[Math.min(0.3, w * 0.5), upperH - 0.08, 0.26]} position={[cx, upperY + 0.08 + (upperH - 0.08) / 2, 0.13]} material={steelMat} />
+              </>
+            )}
+            {upper && !tall && m.kind !== "hob" && upperUnit("u", x, w)}
+          </group>
+        );
+      })}
+      {upper && upperPadStart > 0.02 && !isTall(items[0]?.kind ?? "") && upperUnit("ps", -upperPadStart, upperPadStart)}
+      {upper && upperPadEnd > 0.02 && !isTall(items.at(-1)?.kind ?? "") && upperUnit("pe", length, upperPadEnd)}
+    </group>
+  );
+}
+
+function place(mods: KitchenModule[], x0 = 0): Placed[] {
+  let x = x0;
+  return mods.map((m) => {
+    const p = { ...m, x };
+    x += m.width * CM;
+    return p;
+  });
+}
+
+/** Tiefe der gesamten Küche ab Rückwand in m */
+function kitchenDepth(c: KitchenConfig) {
+  return Math.max(
+    KP.D,
+    hasLeft(c) ? c.leftLen * CM : 0,
+    hasRight(c) ? c.rightLen * CM : 0,
+    c.island ? KP.D + ISLAND_AISLE + c.islandDepth * CM : 0,
+  );
+}
+const ISLAND_AISLE = 1.1;
+
+function Kitchen({ c, showDims }: { c: KitchenConfig; showDims: boolean }) {
+  const front = useDecor(c.decor);
+  const top = useDecor(c.worktop);
+  const W = c.width * CM;
+  const D = KP.D;
+  const L = hasLeft(c), R = hasRight(c);
+  const sink = SINKS.find((s) => s.id === c.sink);
+  const common = { front, top, handle: c.handle, sinkSize: sink && { w: sink.w / 1000, d: sink.d / 1000 } };
+  const corner: KitchenModule = { kind: "corner", width: KITCHEN_DEPTH };
+
+  const a: Placed[] = [
+    ...(L ? place([corner]) : []),
+    ...place(kitchenRun(c, "a"), L ? D : 0),
+    ...(R ? place([corner], W - D) : []),
+  ];
+  const leftLen = c.leftLen * CM - D, rightLen = c.rightLen * CM - D;
+  const iw = c.islandWidth * CM, id = c.islandDepth * CM;
+  const islandX = ((L ? D : 0) - (R ? D : 0)) / 2;
+  const islandFar = D + ISLAND_AISLE + id;
+  const yTop = KP.plinth + KP.carcH + KP.T;
+  const wallH = 2.6;
+
+  return (
+    <group position={[0, 0, -kitchenDepth(c) / 2]}>
+      {/* Wände */}
+      <mesh position={[0, wallH / 2, -0.002]} receiveShadow>
+        <planeGeometry args={[W + 3, wallH]} />
+        <meshStandardMaterial color="#efeae2" roughness={1} />
+      </mesh>
+      {L && (
+        <mesh position={[-W / 2 - 0.002, wallH / 2, (c.leftLen * CM + 0.6) / 2]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+          <planeGeometry args={[c.leftLen * CM + 0.6, wallH]} />
+          <meshStandardMaterial color="#ebe5db" roughness={1} />
         </mesh>
       )}
-      {c.upper &&
-        Array.from({ length: c.modules }).map((_, i) => {
-          const x = -W / 2 + mw * (i + 0.5);
-          return (
-            <group key={`u${i}`}>
-              <Box size={[mw - gap * 2, upperH, upperD - frontT]} position={[x, upperY + upperH / 2, -D / 2 + (upperD - frontT) / 2]} material={front} />
-              <Box size={[mw - gap * 2, upperH - gap * 2, frontT]} position={[x, upperY + upperH / 2, -D / 2 + upperD - frontT / 2]} material={front} />
-              <HandleMesh kind={c.handle} position={[x + mw / 2 - 0.05, upperY + 0.08, -D / 2 + upperD + 0.012]} vertical length={0.14} />
-            </group>
-          );
-        })}
+      {R && (
+        <mesh position={[W / 2 + 0.002, wallH / 2, (c.rightLen * CM + 0.6) / 2]} rotation={[0, -Math.PI / 2, 0]} receiveShadow>
+          <planeGeometry args={[c.rightLen * CM + 0.6, wallH]} />
+          <meshStandardMaterial color="#ebe5db" roughness={1} />
+        </mesh>
+      )}
+
+      {/* Rückwand-Zeile */}
+      <group position={[-W / 2, 0, 0]}>
+        <Run items={a} length={W} upper={c.upper} {...common} overhang={L || R ? 0 : 0.01} />
+      </group>
+      {/* Linker Schenkel: läuft von vorne zur Ecke, Fronten zeigen nach rechts */}
+      {L && leftLen > 0.1 && (
+        <group position={[-W / 2, 0, c.leftLen * CM]} rotation={[0, Math.PI / 2, 0]}>
+          <Run items={place(kitchenRun(c, "left"))} length={leftLen} upper={c.upper} {...common} upperPadEnd={D - KP.upperD} overhang={0} />
+        </group>
+      )}
+      {/* Rechter Schenkel: läuft von der Ecke nach vorne, Fronten zeigen nach links */}
+      {R && rightLen > 0.1 && (
+        <group position={[W / 2, 0, D]} rotation={[0, -Math.PI / 2, 0]}>
+          <Run items={place(kitchenRun(c, "right"))} length={rightLen} upper={c.upper} {...common} upperPadStart={D - KP.upperD} overhang={0} />
+        </group>
+      )}
+      {/* Insel: Fronten zur Rückwand */}
+      {c.island && (
+        <group position={[islandX + iw / 2, 0, islandFar]} rotation={[0, Math.PI, 0]}>
+          <Run items={place(kitchenRun(c, "island"))} length={iw} depth={id} upper={false} {...common} overhang={0.03} />
+        </group>
+      )}
+
       {showDims && (
         <>
-          <Dim position={[0, plinth + carcH + T + 0.06, D / 2 + 0.05]} label={`${c.width} cm`} />
-          <Dim position={[W / 2 + 0.12, (plinth + carcH + T) / 2, D / 2]} label="90 cm" />
+          <Dim position={[0, yTop + 0.07, D + 0.03]} label={`${c.width} cm`} />
+          {L && <Dim position={[-W / 2 + D + 0.03, yTop + 0.07, (c.leftLen * CM + D) / 2]} label={`${c.leftLen} cm`} />}
+          {R && <Dim position={[W / 2 - D - 0.03, yTop + 0.07, (c.rightLen * CM + D) / 2]} label={`${c.rightLen} cm`} />}
+          {c.island && <Dim position={[islandX, yTop + 0.07, islandFar + 0.03]} label={`${c.islandWidth} × ${c.islandDepth} cm`} />}
         </>
       )}
     </group>
@@ -355,30 +540,48 @@ function Kitchen({ c, showDims }: { c: KitchenConfig; showDims: boolean }) {
 }
 
 /* ---------- Szene ---------- */
-export default function Scene({ config, showDims = true }: { config: FurnitureConfig; showDims?: boolean }) {
-  const size =
-    config.type === "table"
-      ? Math.max(config.width, config.depth) * CM
-      : config.type === "kitchen"
-        ? config.width * CM
-        : Math.max(config.width, config.height) * CM;
-  const dist = Math.max(2.2, size * (config.type === "table" ? 1.6 : 2));
-  const targetY = config.type === "table" ? (config.height * CM) / 2 : config.type === "kitchen" ? 1.0 : (config.height * CM) / 2;
-  const wall = config.type !== "table";
-  const wallZ = config.type === "kitchen" ? -0.6 : config.type === "wardrobe" ? -config.depth * CM : 0;
+function viewOf(config: FurnitureConfig) {
+  if (config.type === "kitchen") {
+    const depth = kitchenDepth(config);
+    const size = Math.max(config.width * CM, depth * 1.5);
+    const side = config.layout === "l_right" ? -0.55 : config.layout === "u" ? 0.12 : 0.55;
+    return { dist: Math.max(2.6, size * 1.75), targetY: 1.0, side, lift: depth > 1 ? 0.55 : 0.35 };
+  }
+  if (config.type === "table") return { dist: Math.max(2.2, Math.max(config.width, config.depth) * CM * 1.6), targetY: (config.height * CM) / 2, side: 0.55, lift: 0.35 };
+  return { dist: Math.max(2.2, Math.max(config.width, config.height) * CM * 2), targetY: (config.height * CM) / 2, side: 0.55, lift: 0.35 };
+}
 
+// Kamera neu ausrichten, wenn Möbeltyp oder Küchenform wechseln
+function CameraRig({ config }: { config: FurnitureConfig }) {
+  const { camera, controls } = useThree();
+  const key = config.type === "kitchen" ? `k-${config.layout}-${config.island}` : config.type;
+  useEffect(() => {
+    const v = viewOf(config);
+    camera.position.set(v.dist * v.side, v.targetY + v.dist * v.lift, v.dist);
+    const oc = controls as unknown as { target: THREE.Vector3; update: () => void } | null;
+    if (oc) {
+      oc.target.set(0, v.targetY, 0);
+      oc.update();
+    } else camera.lookAt(0, v.targetY, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, camera, controls]);
+  return null;
+}
+
+export default function Scene({ config, showDims = true }: { config: FurnitureConfig; showDims?: boolean }) {
+  const v = viewOf(config);
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ position: [dist * 0.55, targetY + dist * 0.35, dist], fov: 38 }} gl={{ antialias: true, preserveDrawingBuffer: true }}>
+    <Canvas shadows dpr={[1, 2]} camera={{ position: [v.dist * v.side, v.targetY + v.dist * v.lift, v.dist], fov: 38 }} gl={{ antialias: true, preserveDrawingBuffer: true }}>
       <color attach="background" args={["#ece7de"]} />
       <hemisphereLight args={["#fffaf0", "#b9ae9c", 0.9]} />
-      <directionalLight position={[3, 5, 4]} intensity={1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5} />
+      <directionalLight position={[3, 5, 4]} intensity={1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} />
       <directionalLight position={[-4, 3, 2]} intensity={0.35} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[30, 30]} />
         <meshStandardMaterial color="#e3dccf" roughness={1} />
       </mesh>
-      {wall && (
-        <mesh position={[0, 2, wallZ - 0.002]} receiveShadow>
+      {config.type === "wardrobe" && (
+        <mesh position={[0, 2, -config.depth * CM - 0.002]} receiveShadow>
           <planeGeometry args={[30, 6]} />
           <meshStandardMaterial color="#efeae2" roughness={1} />
         </mesh>
@@ -386,8 +589,9 @@ export default function Scene({ config, showDims = true }: { config: FurnitureCo
       {config.type === "wardrobe" && <Wardrobe c={config} showDims={showDims} />}
       {config.type === "table" && <Table c={config} showDims={showDims} />}
       {config.type === "kitchen" && <Kitchen c={config} showDims={showDims} />}
-      <ContactShadows position={[0, 0.001, 0]} opacity={0.35} scale={12} blur={2.4} far={3} />
-      <OrbitControls target={[0, targetY, 0]} enablePan={false} minDistance={0.8} maxDistance={12} maxPolarAngle={Math.PI / 2 - 0.05} makeDefault />
+      <ContactShadows position={[0, 0.001, 0]} opacity={0.35} scale={14} blur={2.4} far={3} />
+      <OrbitControls enablePan={false} minDistance={0.8} maxDistance={16} maxPolarAngle={Math.PI / 2 - 0.05} makeDefault />
+      <CameraRig config={config} />
     </Canvas>
   );
 }
