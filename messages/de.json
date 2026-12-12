@@ -445,7 +445,12 @@
       "sendMail": "Per E-Mail senden",
       "message": "Hallo {name}, hier ist Ihr Angebot von NVAR ({number}) über {total}. Die PDF-Datei schicken wir Ihnen gleich dazu. Bei Fragen melden Sie sich gern.",
       "back": "Zurück zum Auftrag",
-      "noItems": "Noch keine Positionen – bitte zuerst im Auftrag Positionen anlegen."
+      "noItems": "Noch keine Positionen – bitte zuerst im Auftrag Positionen anlegen.",
+      "language": "Sprache des Angebots",
+      "currency": "Währung",
+      "rate": "Kurs: IQD für 1 USD",
+      "apply": "Übernehmen",
+      "rateMissing": "Der Auftrag ist in {currency} angelegt. Zum Umrechnen bitte den Wechselkurs eintragen."
     },
     "payments": {
       "title": "Zahlungen",

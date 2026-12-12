@@ -445,7 +445,12 @@
       "sendMail": "Send by email",
       "message": "Hello {name}, here is your quote from NVAR ({number}) for {total}. We will send the PDF right away. Feel free to contact us with any questions.",
       "back": "Back to order",
-      "noItems": "No items yet – please add items in the order first."
+      "noItems": "No items yet – please add items in the order first.",
+      "language": "Quote language",
+      "currency": "Currency",
+      "rate": "Rate: IQD per 1 USD",
+      "apply": "Apply",
+      "rateMissing": "The order is in {currency}. Please enter the exchange rate to convert."
     },
     "payments": {
       "title": "Payments",
