@@ -138,7 +138,16 @@ async function createQuery(): Promise<Query> {
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
   if (url) {
     const { default: postgres } = await import("postgres");
-    const sql = postgres(url, { max: Number(process.env.DB_POOL_MAX ?? 5), idle_timeout: 20, prepare: false, onnotice: () => {} });
+    const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
+    const sql = postgres(url, {
+      max: Number(process.env.DB_POOL_MAX ?? 5),
+      idle_timeout: 20,
+      connect_timeout: 10,
+      prepare: false,
+      onnotice: () => {},
+      // Supabase/Neon verlangen bzw. empfehlen TLS
+      ...(local || /sslmode=/.test(url) ? {} : { ssl: "require" as const }),
+    });
     return async (text, params) => [...(await sql.unsafe(toDollar(text), params as never[]))] as Row[];
   }
   if (process.env.VERCEL) {
@@ -183,6 +192,17 @@ export async function one<T = Row>(text: string, ...params: unknown[]): Promise<
 export async function run(text: string, ...params: unknown[]) {
   await all(text, ...params);
 }
+/** Verbindung prüfen – liefert null oder die Fehlermeldung */
+export async function dbError(): Promise<string | null> {
+  try {
+    await all("SELECT 1");
+    return null;
+  } catch (e) {
+    console.error("database check failed", e);
+    return (e instanceof Error ? e.message : String(e)).replace(/postgres(ql)?:\/\/\S+/gi, "[URL]").slice(0, 300);
+  }
+}
+
 /** INSERT … RETURNING id */
 export async function insert(text: string, ...params: unknown[]): Promise<number> {
   const r = await one<{ id: number }>(`${text} RETURNING id`, ...params);

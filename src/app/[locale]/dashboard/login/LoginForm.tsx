@@ -23,10 +23,16 @@ export function LoginForm({ next, locale, missing = [] }: { next?: string; local
         <label className="label" htmlFor="password">{t("password")}</label>
         <input id="password" name="password" type="password" required autoComplete="current-password" className="field" />
       </div>
-      {state?.error && !state.setup && <p className="text-sm text-bad">{t("wrong")}</p>}
+      {state?.db && (
+        <div className="rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">
+          <p className="font-semibold">{t("dbError")}</p>
+          <p className="mt-1 break-words font-mono text-xs">{state.db}</p>
+        </div>
+      )}
+      {state?.error && !state.setup && !state.db && <p className="text-sm text-bad">{t("wrong")}</p>}
       <input type="hidden" name="next" value={next ?? ""} />
       <input type="hidden" name="locale" value={locale} />
-      <button disabled={pending} className="btn btn-primary w-full">{t("submit")}</button>
+      <button disabled={pending} className="btn btn-primary w-full disabled:opacity-60">{pending ? "…" : t("submit")}</button>
     </form>
   );
 }

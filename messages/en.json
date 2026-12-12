@@ -310,7 +310,8 @@
       "user": "Your name",
       "submit": "Log in",
       "wrong": "Wrong password.",
-      "setup": "Setup incomplete. Still missing in Vercel:"
+      "setup": "Setup incomplete. Still missing in Vercel:",
+      "dbError": "Database not reachable. Please check DATABASE_URL in Vercel:"
     },
     "overview": {
       "hello": "Hello {name}",

@@ -310,7 +310,8 @@
       "user": "Ihr Name",
       "submit": "Anmelden",
       "wrong": "Passwort falsch.",
-      "setup": "Einrichtung unvollständig. In Vercel fehlt noch:"
+      "setup": "Einrichtung unvollständig. In Vercel fehlt noch:",
+      "dbError": "Datenbank nicht erreichbar. Bitte DATABASE_URL in Vercel prüfen:"
     },
     "overview": {
       "hello": "Hallo {name}",

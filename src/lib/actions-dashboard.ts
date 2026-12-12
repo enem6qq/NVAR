@@ -27,7 +27,7 @@ const loc = (fd: FormData) => (str(fd, "locale") ?? "de").replace(/[^a-z]/g, "")
 /* ---------- Login ---------- */
 export async function login(_: unknown, fd: FormData) {
   if (process.env.NODE_ENV === "production" && (!process.env.DASHBOARD_PASSWORD || (process.env.SESSION_SECRET ?? "").length < 16)) {
-    return { error: true, setup: true, user: "" };
+    return { error: true, setup: true, user: "", db: "" };
   }
   const pw = str(fd, "password") ?? "";
   const user = (str(fd, "user") ?? "Team").slice(0, 40);
@@ -35,8 +35,11 @@ export async function login(_: unknown, fd: FormData) {
   const a = Buffer.from(pw), b = Buffer.from(expected);
   if (!expected || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     await new Promise((r) => setTimeout(r, 600));
-    return { error: true, setup: false, user };
+    return { error: true, setup: false, user, db: "" };
   }
+  // Erst prüfen, ob die Datenbank erreichbar ist – sonst bliebe das Dashboard einfach leer
+  const dbProblem = await (await import("./db")).dbError();
+  if (dbProblem) return { error: true, setup: false, user, db: dbProblem };
   const s = await createSession(user);
   (await cookies()).set(SESSION_COOKIE, s.value, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: s.maxAge, path: "/" });
   const next = str(fd, "next");
