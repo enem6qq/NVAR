@@ -113,9 +113,9 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
               <tr className="border-b-2 border-ink text-xs uppercase tracking-wide">
                 <th className="w-8 py-2 text-start">#</th>
                 <th className="py-2 text-start">{q("position")}</th>
-                <th className="py-2 ps-5 text-end">{q("qty")}</th>
-                <th className="py-2 ps-5 text-end">{q("unitPrice")}</th>
-                <th className="py-2 ps-5 text-end">{q("sum")}</th>
+                <th className="py-2 px-3 text-end">{q("qty")}</th>
+                <th className="py-2 px-3 text-end">{q("unitPrice")}</th>
+                <th className="py-2 px-3 text-end">{q("sum")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -123,9 +123,9 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
                 <tr key={i.id}>
                   <td className="py-2.5 text-muted">{n + 1}</td>
                   <td className="py-2.5 pe-3">{i.description}</td>
-                  <td className="py-2.5 ps-5 text-end tabular-nums">{num(i.qty)}</td>
-                  <td className="py-2.5 ps-5 text-end tabular-nums" dir="ltr">{m$(i.unit_price)}</td>
-                  <td className="py-2.5 ps-5 text-end font-medium tabular-nums" dir="ltr">{m$(i.qty * i.unit_price)}</td>
+                  <td className="py-2.5 px-3 text-end tabular-nums">{num(i.qty)}</td>
+                  <td className="py-2.5 px-3 text-end tabular-nums" dir="ltr">{m$(i.unit_price)}</td>
+                  <td className="py-2.5 px-3 text-end font-medium tabular-nums" dir="ltr">{m$(i.qty * i.unit_price)}</td>
                 </tr>
               ))}
             </tbody>
