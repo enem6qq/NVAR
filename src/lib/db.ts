@@ -205,7 +205,7 @@ function dbTarget() {
 }
 
 /** Verbindung prüfen – liefert null oder die Fehlermeldung. Bricht nach 12 s hart ab. */
-export async function dbError(): Promise<string | null> {
+export async function dbError(withTarget = true): Promise<string | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
@@ -219,7 +219,7 @@ export async function dbError(): Promise<string | null> {
     console.error("database check failed", e);
     g.__nvarDb = undefined; // nächster Versuch baut die Verbindung neu auf
     const msg = (e instanceof Error ? e.message : String(e)).replace(/postgres(ql)?:\/\/\S+/gi, "[URL]").slice(0, 300);
-    return `${msg} · ${dbTarget()}`;
+    return withTarget ? `${msg} · ${dbTarget()}` : msg;
   } finally {
     clearTimeout(timer);
   }
