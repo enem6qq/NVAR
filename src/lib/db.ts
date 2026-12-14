@@ -125,6 +125,17 @@ CREATE TABLE IF NOT EXISTS designs (
   created_at TEXT NOT NULL DEFAULT ${NOW},
   updated_at TEXT NOT NULL DEFAULT ${NOW}
 );
+CREATE TABLE IF NOT EXISTS files (
+  id SERIAL PRIMARY KEY,
+  order_id INTEGER REFERENCES orders(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  path TEXT NOT NULL,
+  size INTEGER NOT NULL DEFAULT 0,
+  is_public INTEGER NOT NULL DEFAULT 0,
+  public_title TEXT,
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
 CREATE INDEX IF NOT EXISTS idx_appt_start ON appointments(starts_at);
 CREATE INDEX IF NOT EXISTS idx_meas_order ON measurements(order_id)
 `;

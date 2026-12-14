@@ -63,3 +63,66 @@ export async function readUpload(name: string): Promise<{ body: BodyInit; conten
     return null;
   }
 }
+
+/* ---------- Große Dateien (SketchUp, PDF, 3D-Modelle): direkt vom Browser in den Speicher ---------- */
+export const FILE_EXTENSIONS = ["skp", "glb", "pdf", "dwg", "dxf", "layout", "stl", "obj", "zip", "jpg", "jpeg", "png", "webp"];
+export const MAX_FILE_MB = 50;
+export const localFileStore = () => !supa() && !process.env.VERCEL;
+
+async function ensureBucket() {
+  const s = supa()!;
+  await fetch(`${s.base}/bucket`, { method: "POST", headers: { ...s.headers, "Content-Type": "application/json" }, body: JSON.stringify({ id: BUCKET, name: BUCKET, public: false }) }).catch(() => {});
+}
+
+/** Adresse, an die der Browser die Datei per PUT schickt */
+export async function uploadTarget(filePath: string): Promise<string> {
+  const s = supa();
+  if (!s) {
+    if (process.env.VERCEL) throw new Error("Für Datei-Uploads müssen SUPABASE_URL und SUPABASE_SERVICE_ROLE_KEY gesetzt sein.");
+    return `/api/files/upload?path=${encodeURIComponent(filePath)}`;
+  }
+  const sign = () => fetch(`${s.base}/object/upload/sign/${BUCKET}/${filePath}`, { method: "POST", headers: s.headers });
+  let res = await sign();
+  if (!res.ok) {
+    await ensureBucket();
+    res = await sign();
+  }
+  if (!res.ok) throw new Error(`Supabase Storage: ${res.status} ${await res.text()}`);
+  const { url } = (await res.json()) as { url: string };
+  return `${s.base}${url}`;
+}
+
+/** Datei ausliefern: Supabase → kurzlebiger Link, lokal → Inhalt */
+export async function fileResponse(filePath: string, name: string): Promise<Response> {
+  const s = supa();
+  if (s) {
+    const res = await fetch(`${s.base}/object/sign/${BUCKET}/${filePath}`, { method: "POST", headers: { ...s.headers, "Content-Type": "application/json" }, body: JSON.stringify({ expiresIn: 300 }) });
+    if (!res.ok) return new Response("Not found", { status: 404 });
+    const { signedURL } = (await res.json()) as { signedURL: string };
+    return Response.redirect(`${s.base}${signedURL}`, 302);
+  }
+  try {
+    const fs = await import("node:fs/promises");
+    const buf = await fs.readFile(path.join(UPLOAD_DIR, filePath));
+    return new Response(new Uint8Array(buf), { headers: { "Content-Type": "application/octet-stream", "Content-Disposition": `inline; filename="${encodeURIComponent(name)}"` } });
+  } catch {
+    return new Response("Not found", { status: 404 });
+  }
+}
+
+export async function saveLocalFile(filePath: string, data: Buffer) {
+  const fs = await import("node:fs/promises");
+  const full = path.join(UPLOAD_DIR, filePath);
+  await fs.mkdir(path.dirname(full), { recursive: true });
+  await fs.writeFile(full, data);
+}
+
+export async function removeFile(filePath: string) {
+  const s = supa();
+  if (s) {
+    await fetch(`${s.base}/object/${BUCKET}/${filePath}`, { method: "DELETE", headers: s.headers }).catch(() => {});
+    return;
+  }
+  const fs = await import("node:fs/promises");
+  await fs.unlink(path.join(UPLOAD_DIR, filePath)).catch(() => {});
+}

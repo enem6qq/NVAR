@@ -7,7 +7,7 @@ import { z } from "zod";
 import { repo } from "./repo";
 import { requireUser } from "./auth";
 import { createSession, SESSION_COOKIE } from "./session";
-import { saveUpload } from "./storage";
+import { saveUpload, uploadTarget, removeFile, FILE_EXTENSIONS, MAX_FILE_MB } from "./storage";
 import { encodeConfig, sanitize } from "./configurator";
 import { APPOINTMENT_KINDS, APPOINTMENT_STATUSES, CATEGORIES, CURRENCIES, INQUIRY_STATUSES, ITEM_TYPES, ORDER_STATUSES, PAYMENT_METHODS } from "./constants";
 
@@ -182,6 +182,58 @@ export async function deleteMeasurement(fd: FormData) {
   refresh();
 }
 
+/* ---------- Dateien (SketchUp, PDF, 3D-Modelle) ---------- */
+const FILE_PATH = /^files\/(\d+)-[a-z0-9]+\.[a-z0-9]+$/;
+
+/** Schritt 1: Ziel für den direkten Upload aus dem Browser anfordern */
+export async function prepareFileUpload(orderId: number, name: string, size: number) {
+  await requireUser();
+  const ext = (name.split(".").pop() ?? "").toLowerCase();
+  if (!FILE_EXTENSIONS.includes(ext)) return { error: "type" as const };
+  if (!(size > 0) || size > MAX_FILE_MB * 1024 * 1024) return { error: "size" as const };
+  if (!(await repo.order(orderId))) return { error: "order" as const };
+  const filePath = `files/${orderId}-${Date.now().toString(36)}${crypto.randomBytes(5).toString("hex")}.${ext}`;
+  try {
+    return { path: filePath, url: await uploadTarget(filePath) };
+  } catch (e) {
+    console.error("prepareFileUpload", e);
+    return { error: "storage" as const };
+  }
+}
+
+/** Schritt 2: nach erfolgreichem Upload in der Datenbank eintragen */
+export async function registerFile(orderId: number, name: string, filePath: string, size: number) {
+  const user = await requireUser();
+  const m = FILE_PATH.exec(filePath);
+  if (!m || Number(m[1]) !== orderId) throw new Error("Ungültiger Dateipfad");
+  await repo.addFile({ order_id: orderId, name: name.slice(0, 200), path: filePath, size: Math.round(size), created_by: user });
+  await repo.touchOrder(orderId);
+  refresh();
+}
+
+export async function unpublishFile(fd: FormData) {
+  fd.set("public", "0");
+  return setFilePublic(fd);
+}
+export async function setFilePublic(fd: FormData) {
+  await requireUser();
+  const f = await repo.file(id(fd));
+  if (!f || !f.name.toLowerCase().endsWith(".glb")) return;
+  const publish = str(fd, "public") !== "0";
+  await repo.setFilePublic(f.id, publish, publish ? (str(fd, "title") ?? f.name.replace(/\.glb$/i, "")).slice(0, 120) : f.public_title);
+  refresh();
+  revalidatePath("/[locale]/projects", "page");
+}
+
+export async function deleteFile(fd: FormData) {
+  await requireUser();
+  const f = await repo.file(id(fd));
+  if (!f) return;
+  await removeFile(f.path);
+  await repo.deleteFile(f.id);
+  refresh();
+}
+
 /* ---------- 3D-Entwürfe ---------- */
 export async function saveDesign(fd: FormData) {
   const user = await requireUser();
@@ -197,6 +249,11 @@ export async function saveDesign(fd: FormData) {
   if (data.order_id) await repo.touchOrder(data.order_id);
   refresh();
   redirect(`/${loc(fd)}/dashboard/planner?design=${designId}&saved=1&c=${encodeConfig(config)}`);
+}
+// Werte von Absende-Knöpfen kommen bei Server-Aktionen nicht an → eigene Aktion für „Als Kopie“
+export async function saveDesignCopy(fd: FormData) {
+  fd.set("copy", "1");
+  return saveDesign(fd);
 }
 export async function deleteDesign(fd: FormData) {
   await requireUser();

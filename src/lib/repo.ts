@@ -11,6 +11,7 @@ export type Photo = { id: number; order_id: number; measurement_id: number | nul
 export type QuoteItem = { id: number; order_id: number; description: string; qty: number; unit_price: number };
 export type Payment = { id: number; order_id: number; amount: number; method: string; paid_at: string; note: string | null };
 export type Design = { id: number; order_id: number | null; name: string; config_json: string; created_by: string | null; created_at: string; updated_at: string; order_number?: string | null };
+export type OrderFile = { id: number; order_id: number | null; name: string; path: string; size: number; is_public: number; public_title: string | null; created_by: string | null; created_at: string };
 export type OrderEvent = { id: number; order_id: number; at: string; text: string };
 
 const ORDER_SELECT = `
@@ -157,6 +158,26 @@ export const repo = {
   },
   deleteDesign(id: number) {
     return run("DELETE FROM designs WHERE id = ?", id);
+  },
+
+  // ---------- Dateien (SketchUp, PDF, 3D-Modelle …) ----------
+  files(orderId: number) {
+    return all<OrderFile>("SELECT * FROM files WHERE order_id = ? ORDER BY id DESC", orderId);
+  },
+  file(id: number) {
+    return one<OrderFile>("SELECT * FROM files WHERE id = ?", id);
+  },
+  publicModels() {
+    return all<OrderFile>("SELECT * FROM files WHERE is_public = 1 AND lower(name) LIKE '%.glb' ORDER BY id DESC LIMIT 24");
+  },
+  addFile(f: { order_id: number; name: string; path: string; size: number; created_by: string | null }) {
+    return insert("INSERT INTO files (order_id, name, path, size, created_by) VALUES (?,?,?,?,?)", f.order_id, f.name, f.path, f.size, f.created_by);
+  },
+  setFilePublic(id: number, isPublic: boolean, title: string | null) {
+    return run("UPDATE files SET is_public = ?, public_title = ? WHERE id = ?", isPublic ? 1 : 0, title, id);
+  },
+  deleteFile(id: number) {
+    return run("DELETE FROM files WHERE id = ?", id);
   },
 
   // ---------- Angebot ----------

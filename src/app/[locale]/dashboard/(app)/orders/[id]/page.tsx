@@ -10,13 +10,16 @@ import { encodeConfig, fromMeasurement } from "@/lib/configurator";
 import { APPOINTMENT_KINDS, CURRENCIES, ITEM_TYPES, ORDER_STATUSES, PAYMENT_METHODS } from "@/lib/constants";
 import {
   addMeasurement, addOrderPhotos, addPayment, addQuoteItem, createAppointment,
-  deleteDesign, deleteMeasurement, deletePayment, deleteQuoteItem, setAppointmentStatus, updateOrder, updateOrderStatus,
+  deleteDesign, deleteFile, deleteMeasurement, setFilePublic, unpublishFile, deletePayment, deleteQuoteItem, setAppointmentStatus, updateOrder, updateOrderStatus,
 } from "@/lib/actions-dashboard";
 import { Badge, Card, Disclosure, Empty } from "@/components/dash/ui";
 import { DecorSwatch } from "@/components/DecorSwatch";
 import { PrintButton } from "@/components/dash/PrintButton";
 import { PhotoInput } from "@/components/dash/PhotoInput";
 import { ConfigSummary } from "@/components/dash/ConfigSummary";
+import { FileUpload } from "@/components/dash/FileUpload";
+import { ModelCard } from "@/components/ModelCard";
+import { FILE_EXTENSIONS } from "@/lib/storage";
 
 function DelBtn({ action, id, label }: { action: (fd: FormData) => Promise<void>; id: number; label: string }) {
   return (
@@ -34,7 +37,8 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
   if (!o) notFound();
   const t = await getTranslations();
   const td = (k: string, v?: Record<string, string | number>) => t(`dashboard.${k}`, v);
-  const [customer, meas, photos, items, pays, appts, events, designs] = await Promise.all([
+  const [customer, meas, photos, items, pays, appts, events, designs, files] = await Promise.all([
+    // (Reihenfolge wie unten)
     repo.customer(o.customer_id).then((c) => c!),
     repo.measurements(o.id),
     repo.photos(o.id),
@@ -43,6 +47,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
     repo.appointmentsForOrder(o.id),
     repo.events(o.id),
     repo.designs(o.id),
+    repo.files(o.id),
   ]);
   const rooms = Array.from(new Set(meas.map((m) => m.room)));
   const subtotal = items.reduce((s, i) => s + i.qty * i.unit_price, 0);
@@ -218,6 +223,50 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
                     <ConfigSummary json={d.config_json} href={`/dashboard/planner?design=${d.id}`} linkLabel={td("planner.open")} />
                   </li>
                 ))}
+              </ul>
+            )}
+          </Card>
+
+          {/* DATEIEN & 3D-MODELLE */}
+          <Card title={td("files.title")} action={<FileUpload orderId={o.id} accept={FILE_EXTENSIONS.map((e) => `.${e}`).join(",")} />} className="no-print">
+            <p className="mb-3 text-sm text-muted">{td("files.hint")}</p>
+            {files.length === 0 ? (
+              <Empty>{td("files.empty")}</Empty>
+            ) : (
+              <ul className="divide-y divide-line">
+                {files.map((f) => {
+                  const glb = f.name.toLowerCase().endsWith(".glb");
+                  return (
+                    <li key={f.id} className="py-3">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                        <a href={`/files/${f.id}`} target="_blank" rel="noopener" className="font-semibold underline-offset-4 hover:underline">{f.name}</a>
+                        <span className="text-xs text-muted" dir="ltr">{(f.size / 1024 / 1024).toFixed(1)} MB</span>
+                        <span className="text-xs text-muted">{f.created_by} · {dateTime(f.created_at, locale)}</span>
+                        {!!f.is_public && <Badge status="confirmed">{td("files.public")}</Badge>}
+                        <span className="ms-auto"><DelBtn action={deleteFile} id={f.id} label={t("common.delete")} /></span>
+                      </div>
+                      {glb && (
+                        <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                          <ModelCard url={`/files/${f.id}`} openLabel={td("files.view3d")} hint={t("configurator.dragHint")} errorText={td("files.errors.model")} />
+                          <form action={setFilePublic} className="space-y-2 self-start">
+                            <input type="hidden" name="id" value={f.id} />
+                            <label className="label">{td("files.publicTitle")}</label>
+                            <input name="title" defaultValue={f.public_title ?? f.name.replace(/\.glb$/i, "")} className="field" />
+                            {f.is_public ? (
+                              <div className="flex gap-2">
+                                <button className="btn btn-ghost btn-sm">{t("common.save")}</button>
+                                <button formAction={unpublishFile} className="btn btn-ghost btn-sm">{td("files.unpublish")}</button>
+                              </div>
+                            ) : (
+                              <button className="btn btn-primary btn-sm">{td("files.publish")}</button>
+                            )}
+                            <p className="text-xs text-muted">{td("files.publishHint")}</p>
+                          </form>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </Card>

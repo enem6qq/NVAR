@@ -156,7 +156,12 @@
       "pb17": "Zylinder-Satztische",
       "pb18": "Satztische mit Strukturlack",
       "pb19": "Skulpturaler Couchtisch mit Glas"
-    }
+    },
+    "modelsEyebrow": "3D",
+    "modelsTitle": "Modelle zum Drehen",
+    "modelsText": "Sehen Sie sich ausgewählte Entwürfe von allen Seiten an.",
+    "modelOpen": "In 3D ansehen",
+    "modelError": "Das Modell konnte nicht geladen werden."
   },
   "configurator": {
     "eyebrow": "3D-Konfigurator",
@@ -494,6 +499,26 @@
       "open": "Öffnen",
       "saved": "Gespeicherte Entwürfe",
       "editing": "Entwurf: {name}"
+    },
+    "files": {
+      "title": "Dateien & 3D-Modelle",
+      "hint": "SketchUp-Dateien (.skp), PDFs, Zeichnungen und Bilder zum Auftrag ablegen (bis 50 MB je Datei). 3D-Modelle im Format .glb lassen sich hier drehen und auf der Website zeigen.",
+      "empty": "Noch keine Dateien.",
+      "upload": "Datei hochladen",
+      "view3d": "3D ansehen",
+      "public": "Auf Website",
+      "publicTitle": "Titel auf der Website",
+      "publish": "Auf Website zeigen",
+      "unpublish": "Von Website nehmen",
+      "publishHint": "Erscheint auf der Seite „Projekte“ im Abschnitt „Modelle zum Drehen“.",
+      "errors": {
+        "type": "Dateityp nicht erlaubt",
+        "size": "Datei ist zu groß (max. 50 MB)",
+        "order": "Auftrag nicht gefunden",
+        "storage": "Speicher nicht erreichbar",
+        "upload": "Upload fehlgeschlagen",
+        "model": "Modell konnte nicht geladen werden."
+      }
     }
   }
 }

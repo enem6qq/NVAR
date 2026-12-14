@@ -12,7 +12,7 @@ import {
   type FurnitureConfig, type FurnitureType, type KitchenConfig, type KitchenModule, type ModuleKind, type RunId,
 } from "@/lib/configurator";
 import { swatchStyle } from "@/components/DecorSwatch";
-import { saveDesign } from "@/lib/actions-dashboard";
+import { saveDesign, saveDesignCopy } from "@/lib/actions-dashboard";
 
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
 
@@ -329,7 +329,7 @@ export function Configurator({ staff = false, initialConfig, save }: { staff?: b
                   <Save size={16} /> {save.designId ? t("saveChanges") : t("saveDesign")}
                 </button>
                 {save.designId && (
-                  <button name="copy" value="1" className="btn btn-ghost">{t("saveCopy")}</button>
+                  <button formAction={saveDesignCopy} className="btn btn-ghost">{t("saveCopy")}</button>
                 )}
               </div>
             </form>

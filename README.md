@@ -64,6 +64,13 @@ das Konto also mit der Empfänger-Adresse anlegen.
 `/de/dashboard/planner`: Küche in Gerade/L/U mit Insel, Schränke einzeln (Typ + Breite, Geräte), freie Farben,
 Entwürfe am Auftrag speichern, Bild-Export. Kunden sehen im öffentlichen Konfigurator nur die einfache Variante.
 
+## Dateien & 3D-Modelle (SketchUp)
+
+Pro Auftrag lassen sich Dateien ablegen (`.skp`, `.pdf`, `.dwg`, Bilder … bis 50 MB). Der Browser lädt direkt in
+Supabase Storage hoch (signierte Upload-Adresse), dadurch gilt das 4,5-MB-Limit von Vercel nicht.
+3D-Modelle im Format `.glb` (aus SketchUp: Datei → Exportieren → 3D-Modell → glTF/GLB) werden im Auftrag drehbar
+angezeigt und können mit „Auf Website zeigen“ auf der Projektseite veröffentlicht werden.
+
 ## Offene Punkte
 
 - Echte Kontaktdaten (Telefon, WhatsApp, E-Mail, Werkstatt-Adresse) über `.env` setzen

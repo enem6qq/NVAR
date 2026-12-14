@@ -4,6 +4,8 @@ import { ArrowUpRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { PROJECTS } from "@/lib/projects";
 import { DecorSwatch } from "@/components/DecorSwatch";
+import { ModelCard } from "@/components/ModelCard";
+import { repo } from "@/lib/repo";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -18,6 +20,8 @@ export default async function ProjectsPage({ params, searchParams }: { params: P
   const t = await getTranslations();
   const cats = Array.from(new Set(PROJECTS.map((p) => p.category)));
   const list = cat ? PROJECTS.filter((p) => p.category === cat) : PROJECTS;
+  // Vom Team veröffentlichte 3D-Modelle (z. B. aus SketchUp)
+  const models = await repo.publicModels().catch(() => []);
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-24 pt-28 sm:px-6 lg:px-8 lg:pt-36">
@@ -62,6 +66,19 @@ export default async function ProjectsPage({ params, searchParams }: { params: P
           </figure>
         ))}
       </div>
+
+      {models.length > 0 && (
+        <section className="mt-20 border-t border-line pt-14">
+          <p className="eyebrow">{t("projects.modelsEyebrow")}</p>
+          <h2 className="font-display mt-3 text-3xl font-bold lg:text-4xl">{t("projects.modelsTitle")}</h2>
+          <p className="mt-3 max-w-lg text-muted">{t("projects.modelsText")}</p>
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {models.map((m) => (
+              <ModelCard key={m.id} url={`/files/${m.id}`} title={m.public_title ?? m.name} openLabel={t("projects.modelOpen")} hint={t("configurator.dragHint")} errorText={t("projects.modelError")} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

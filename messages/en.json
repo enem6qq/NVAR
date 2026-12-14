@@ -156,7 +156,12 @@
       "pb17": "Cylinder nesting tables",
       "pb18": "Nesting tables in textured lacquer",
       "pb19": "Sculptural coffee table with glass"
-    }
+    },
+    "modelsEyebrow": "3D",
+    "modelsTitle": "Models you can rotate",
+    "modelsText": "View selected designs from every side.",
+    "modelOpen": "View in 3D",
+    "modelError": "The model could not be loaded."
   },
   "configurator": {
     "eyebrow": "3D configurator",
@@ -494,6 +499,26 @@
       "open": "Open",
       "saved": "Saved designs",
       "editing": "Design: {name}"
+    },
+    "files": {
+      "title": "Files & 3D models",
+      "hint": "Store SketchUp files (.skp), PDFs, drawings and images with the order (up to 50 MB each). 3D models in .glb format can be rotated here and shown on the website.",
+      "empty": "No files yet.",
+      "upload": "Upload file",
+      "view3d": "View 3D",
+      "public": "On website",
+      "publicTitle": "Title on the website",
+      "publish": "Show on website",
+      "unpublish": "Remove from website",
+      "publishHint": "Appears on the “Projects” page in the section “Models you can rotate”.",
+      "errors": {
+        "type": "File type not allowed",
+        "size": "File too large (max. 50 MB)",
+        "order": "Order not found",
+        "storage": "Storage not reachable",
+        "upload": "Upload failed",
+        "model": "Model could not be loaded."
+      }
     }
   }
 }
