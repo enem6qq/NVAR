@@ -13,8 +13,8 @@ export default async function ConfiguratorPage({ params }: { params: Promise<{ l
   setRequestLocale(locale);
   const t = await getTranslations("configurator");
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-24 pt-24 sm:px-6 lg:px-8 lg:pt-28">
-      <div className="mb-8 grid gap-4 lg:grid-cols-2 lg:items-end">
+    <div className="mx-auto max-w-7xl px-4 pb-24 pt-24 sm:px-6 lg:px-8 lg:pt-28 print:p-0">
+      <div className="no-print mb-8 grid gap-4 lg:grid-cols-2 lg:items-end">
         <div>
           <p className="eyebrow">{t("eyebrow")}</p>
           <h1 className="font-display mt-3 text-4xl font-extrabold lg:text-6xl">{t("title")}</h1>

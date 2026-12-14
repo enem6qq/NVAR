@@ -30,10 +30,12 @@ export default async function PlannerPage({ params, searchParams }: { params: Pr
 
   return (
     <>
+      <div className="no-print">
       <PageHeader title={design ? t("dashboard.planner.editing", { name: design.name }) : t("dashboard.planner.title")}>
         {design && <Link href="/dashboard/planner" className="btn btn-ghost btn-sm">{t("dashboard.planner.newDesign")}</Link>}
       </PageHeader>
       <p className="-mt-3 mb-6 max-w-2xl text-sm text-muted">{t("dashboard.planner.intro")}</p>
+      </div>
       <Suspense fallback={<div className="h-[60vh] animate-pulse rounded-2xl bg-paper-2" />}>
         <Configurator
           key={design?.id ?? "new"}
@@ -50,7 +52,7 @@ export default async function PlannerPage({ params, searchParams }: { params: Pr
         />
       </Suspense>
 
-      <Card title={t("dashboard.planner.saved")} className="mt-8">
+      <Card title={t("dashboard.planner.saved")} className="no-print mt-8">
         {designs.length === 0 ? (
           <Empty>{t("dashboard.planner.empty")}</Empty>
         ) : (

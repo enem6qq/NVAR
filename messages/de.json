@@ -247,7 +247,21 @@
     "saveDesign": "Speichern",
     "saveChanges": "Änderungen speichern",
     "saveCopy": "Als Kopie",
-    "saved": "Entwurf gespeichert."
+    "saved": "Entwurf gespeichert.",
+    "mode": {
+      "3d": "3D",
+      "drawing": "Zeichnung"
+    },
+    "printDrawing": "Drucken / PDF",
+    "views": {
+      "front": "Ansicht vorne",
+      "side": "Seitenansicht",
+      "top": "Draufsicht",
+      "plan": "Grundriss",
+      "elevation": "Ansicht"
+    },
+    "drawingNote": "Alle Maße in cm.",
+    "drawingNoteKitchen": "Küche: Arbeitshöhe 90, Sockel 10, Korpus 76, Arbeitsplatte 4, Hängeschränke ab 145 (Höhe 72), Tiefe 60. Die Nummern im Grundriss entsprechen der Liste."
   },
   "contact": {
     "eyebrow": "Kontakt & Termin",

@@ -247,7 +247,21 @@
     "saveDesign": "Save",
     "saveChanges": "Save changes",
     "saveCopy": "As copy",
-    "saved": "Design saved."
+    "saved": "Design saved.",
+    "mode": {
+      "3d": "3D",
+      "drawing": "Drawing"
+    },
+    "printDrawing": "Print / PDF",
+    "views": {
+      "front": "Front view",
+      "side": "Side view",
+      "top": "Top view",
+      "plan": "Floor plan",
+      "elevation": "Elevation"
+    },
+    "drawingNote": "All dimensions in cm.",
+    "drawingNoteKitchen": "Kitchen: worktop height 90, plinth 10, carcass 76, worktop 4, wall units from 145 (height 72), depth 60. Numbers in the plan match the list."
   },
   "contact": {
     "eyebrow": "Contact & booking",

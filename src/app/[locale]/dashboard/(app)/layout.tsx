@@ -60,7 +60,7 @@ export default async function DashLayout({ children, params }: { children: React
       <div className="lg:hidden">
         <DashNav badges={badges} />
       </div>
-      <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">{children}</main>
+      <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10 print:max-w-none print:p-0">{children}</main>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { RotateCcw, Send, Ruler, Move3d, Download, Plus, Trash2, Save, Wand2 } from "lucide-react";
+import { RotateCcw, Send, Ruler, Move3d, Download, Plus, Trash2, Save, Wand2, Printer, Box, DraftingCompass } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { DECORS, HANDLES, SINKS, isCustomColor } from "@/lib/catalog";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/lib/configurator";
 import { swatchStyle } from "@/components/DecorSwatch";
 import { saveDesign, saveDesignCopy } from "@/lib/actions-dashboard";
+import { Drawing } from "./Drawing";
 
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
 
@@ -175,6 +176,7 @@ export function Configurator({ staff = false, initialConfig, save }: { staff?: b
   );
   const [cfg, setCfg] = useState<FurnitureConfig>(initial);
   const [dims, setDims] = useState(true);
+  const [mode, setMode] = useState<"3d" | "drawing">(search.get("view") === "drawing" ? "drawing" : "3d");
   const stage = useRef<HTMLDivElement>(null);
   const fromMeasure = search.get("from") === "measure";
 
@@ -211,8 +213,28 @@ export function Configurator({ staff = false, initialConfig, save }: { staff?: b
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
-      <div ref={stage} className="relative h-[52vh] min-h-[340px] overflow-hidden rounded-2xl border border-line bg-[#ece7de] lg:sticky lg:top-24 lg:h-[calc(100dvh-8rem)]">
-        <Scene config={cfg} showDims={dims} />
+      <div className="min-w-0">
+        <div className="no-print mb-3 flex flex-wrap items-center gap-2">
+          <div className="inline-grid grid-cols-2 rounded-full bg-paper-2 p-1 text-sm font-semibold">
+            {(["3d", "drawing"] as const).map((k) => (
+              <button key={k} type="button" onClick={() => setMode(k)} className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 transition ${mode === k ? "bg-ink text-paper shadow" : "text-ink-2 hover:text-ink"}`}>
+                {k === "3d" ? <Box size={15} /> : <DraftingCompass size={15} />} {t(`mode.${k}`)}
+              </button>
+            ))}
+          </div>
+          {mode === "drawing" && (
+            <button type="button" onClick={() => window.print()} className="btn btn-ghost btn-sm">
+              <Printer size={15} /> {t("printDrawing")}
+            </button>
+          )}
+        </div>
+        {mode === "drawing" && (
+          <div className="rounded-2xl border border-line bg-white p-3 sm:p-5 print:border-0 print:p-0">
+            <Drawing config={cfg} />
+          </div>
+        )}
+      <div ref={stage} className={`relative h-[52vh] min-h-[340px] overflow-hidden rounded-2xl border border-line bg-[#ece7de] lg:sticky lg:top-24 lg:h-[calc(100dvh-11rem)] ${mode === "3d" ? "" : "hidden"}`}>
+        {mode === "3d" && <Scene config={cfg} showDims={dims} />}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 p-3 text-xs text-muted">
           <span className="flex items-center gap-1.5 rounded-full bg-paper/80 px-3 py-1.5 backdrop-blur">
             <Move3d size={14} /> {t("dragHint")}
@@ -230,8 +252,9 @@ export function Configurator({ staff = false, initialConfig, save }: { staff?: b
         </div>
         {fromMeasure && <span className="absolute start-3 top-3 rounded-full bg-accent px-3 py-1 text-xs font-semibold">{t("staffBanner")}</span>}
       </div>
+      </div>
 
-      <div className="space-y-7">
+      <div className="no-print space-y-7">
         <Segmented label={t("type")} value={cfg.type} onChange={setType} options={(["wardrobe", "table", "kitchen"] as const).map((v) => ({ value: v, label: t(`types.${v}`) }))} />
 
         <section className="space-y-5 border-t border-line pt-6">

@@ -6,7 +6,7 @@ import { SITE, telHref, waHref } from "@/lib/site";
 export async function Footer() {
   const t = await getTranslations();
   return (
-    <footer className="bg-ink text-paper">
+    <footer className="no-print bg-ink text-paper">
       <div className="mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
         <div>
           <Logo light />

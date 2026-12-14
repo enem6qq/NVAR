@@ -292,7 +292,7 @@ function Table({ c, showDims }: { c: TableConfig; showDims: boolean }) {
 }
 
 /* ---------- Küche (gerade, L, U, Insel) ---------- */
-const KP = { plinth: 0.1, carcH: 0.82, T: 0.04, gap: 0.003, frontT: 0.019, upperY: 1.45, upperH: 0.72, upperD: 0.35, D: KITCHEN_DEPTH * CM };
+const KP = { plinth: 0.1, carcH: 0.76, T: 0.04, gap: 0.003, frontT: 0.019, upperY: 1.45, upperH: 0.72, upperD: 0.35, D: KITCHEN_DEPTH * CM };
 const TALL_H = KP.upperY + KP.upperH - KP.plinth;
 const isTall = (k: string) => k === "tall" || k === "fridge";
 const glassMat = new THREE.MeshStandardMaterial({ color: "#0c0c0d", roughness: 0.08, metalness: 0.4 });
